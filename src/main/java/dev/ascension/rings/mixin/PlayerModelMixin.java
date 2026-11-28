@@ -2,6 +2,7 @@ package dev.ascension.rings.mixin;
 
 import dev.ascension.rings.client.nine.NineStepState;
 import dev.ascension.rings.client.sword.SwordState;
+import dev.ascension.rings.client.wuyou.WuyouState;
 import dev.ascension.rings.client.yinyang.YinYangState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.model.ModelPart;
@@ -66,7 +67,28 @@ public abstract class PlayerModelMixin<T extends LivingEntity> extends BipedEnti
             ((PlayerEntityModel<?>) (Object) this).rightSleeve.copyTransform(this.rightArm);
             ((PlayerEntityModel<?>) (Object) this).leftSleeve.copyTransform(this.leftArm);
         }
-        float k = Math.max(SwordState.armRaise(player.getUuid(), td), YinYangState.armRaise(player.getUuid(), td));
+        // ท่ายืนบนกระบี่ (Z): ขาย่อแยกหน้า-หลัง แขนกางออกเพื่อทรงตัว
+        float rp = WuyouState.ridePose(player.getUuid(), td);
+        if (rp > 0f) {
+            this.rightLeg.pitch += (-0.42f - this.rightLeg.pitch) * rp;
+            this.leftLeg.pitch += (0.34f - this.leftLeg.pitch) * rp;
+            this.rightLeg.yaw *= (1f - rp);
+            this.leftLeg.yaw *= (1f - rp);
+            this.rightArm.pitch += (-0.12f - this.rightArm.pitch) * rp;
+            this.leftArm.pitch += (-0.12f - this.leftArm.pitch) * rp;
+            this.rightArm.yaw *= (1f - rp);
+            this.leftArm.yaw *= (1f - rp);
+            this.rightArm.roll += (1.15f - this.rightArm.roll) * rp;
+            this.leftArm.roll += (-1.15f - this.leftArm.roll) * rp;
+            PlayerEntityModel<?> pm = (PlayerEntityModel<?>) (Object) this;
+            pm.rightPants.copyTransform(this.rightLeg);
+            pm.leftPants.copyTransform(this.leftLeg);
+            pm.rightSleeve.copyTransform(this.rightArm);
+            pm.leftSleeve.copyTransform(this.leftArm);
+        }
+
+        float k = Math.max(Math.max(SwordState.armRaise(player.getUuid(), td), YinYangState.armRaise(player.getUuid(), td)),
+                WuyouState.armRaise(player.getUuid(), td));
         if (k <= 0f) return;
         float target = (float) (-Math.PI * 0.93);
         this.rightArm.pitch = this.rightArm.pitch + (target - this.rightArm.pitch) * k;

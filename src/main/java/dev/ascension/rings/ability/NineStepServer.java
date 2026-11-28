@@ -67,6 +67,7 @@ public final class NineStepServer {
 
     /** ปุ่ม V: aim = จุดที่เล็งตามเมาส์ (null = พุ่งไปข้างหน้าตามที่หันหน้า) */
     public static void press(ServerPlayerEntity p, Vec3d aim) {
+        if (WuyouServer.isMode(p.getUuid())) return; // ถือกระบี่อยู่: V เป็นสกิลกระบี่ล็อกเป้าแทน
         AscensionConfig cfg = AscensionConfig.get();
         Vec3d pos = p.getPos();
         Vec3d look = p.getRotationVec(1.0f);
@@ -89,7 +90,7 @@ public final class NineStepServer {
     /** คำสั่ง /lift และ API ภายใน */
     public static boolean begin(ServerPlayerEntity p, Vec3d dest, ServerWorld destWorld) {
         UUID id = p.getUuid();
-        if (ACTIVE.containsKey(id) || AscensionServer.isActive(id) || SwordServer.isActive(id) || YinYangServer.isActive(id)
+        if (ACTIVE.containsKey(id) || AscensionServer.isActive(id) || SwordServer.isActive(id) || YinYangServer.isActive(id) || WuyouServer.isActive(id)
                 || !p.isAlive() || p.isSpectator()) return false;
         ServerWorld sw = p.getServerWorld();
         long now = sw.getTime();

@@ -3,6 +3,7 @@ package dev.ascension.rings;
 import dev.ascension.rings.ability.AscensionServer;
 import dev.ascension.rings.ability.NineStepServer;
 import dev.ascension.rings.ability.SwordServer;
+import dev.ascension.rings.ability.WuyouServer;
 import dev.ascension.rings.ability.YinYangServer;
 import dev.ascension.rings.network.Net;
 import net.fabricmc.api.ModInitializer;
@@ -46,7 +47,17 @@ public class AscensionMod implements ModInitializer {
                     server.execute(() -> NineStepServer.press(player, aim));
                 });
 
+        ServerPlayNetworking.registerGlobalReceiver(Net.SW_CAST,
+                (server, player, handler, buf, responseSender) -> {
+                    int skill = buf.readByte();
+                    int action = buf.readByte();
+                    Vec3d aim = buf.readBoolean() ? new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble()) : null;
+                    int entityId = buf.readInt();
+                    server.execute(() -> WuyouServer.cast(player, skill, action, aim, entityId));
+                });
+
         ServerTickEvents.END_SERVER_TICK.register(AscensionServer::tick);
+        ServerTickEvents.END_SERVER_TICK.register(WuyouServer::tick);
         ServerTickEvents.END_SERVER_TICK.register(NineStepServer::tick);
         ServerTickEvents.END_SERVER_TICK.register(YinYangServer::tick);
         ServerTickEvents.END_SERVER_TICK.register(SwordServer::tick);
@@ -55,6 +66,25 @@ public class AscensionMod implements ModInitializer {
             SwordServer.abort(handler.player);
             YinYangServer.abort(handler.player);
             NineStepServer.abort(handler.player);
+            WuyouServer.abort(handler.player);
+        });
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> WuyouServer.syncTo(handler.player));
+
+        // /summonsword = เรียกกระบี่ไร้กังวล 72 เล่มออกมา (ทุกคนใช้ได้ ไม่ต้องเป็น OP) แล้วใช้ Z X C V B N ; พิมพ์ซ้ำเพื่อเก็บกระบี่
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+            dispatcher.register(CommandManager.literal("summonsword").executes(ctx -> {
+                WuyouServer.toggleMode(ctx.getSource().getPlayerOrThrow());
+                return 1;
+            }));
+            dispatcher.register(CommandManager.literal("sword")
+                    .then(CommandManager.literal("summon").executes(ctx -> {
+                        WuyouServer.setMode(ctx.getSource().getPlayerOrThrow(), true);
+                        return 1;
+                    }))
+                    .then(CommandManager.literal("dismiss").executes(ctx -> {
+                        WuyouServer.setMode(ctx.getSource().getPlayerOrThrow(), false);
+                        return 1;
+                    })));
         });
 
         // /ascension  = ใช้สกิลโดยไม่ต้องกดปุ่ม (ไว้ทดสอบ)

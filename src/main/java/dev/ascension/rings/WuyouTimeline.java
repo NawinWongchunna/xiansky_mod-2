@@ -1,0 +1,132 @@
+package dev.ascension.rings;
+
+/**
+ * ค่าคงที่/เวลาของ "วิชาคุมกระบี่" (กระบี่ไร้กังวล 72 เล่ม) ที่ server และ client ใช้ร่วมกัน
+ * ปุ่ม: Z ขี่กระบี่ | X ค่ายกลกระบี่ | C ฝนกระบี่ (กดค้าง) | V กระบี่ล็อกเป้า | B ค่ายปากั้ว | N กระบี่ยักษ์
+ */
+public final class WuyouTimeline {
+    public static final int SWORDS = 72;
+
+    public static final int RIDE = 0, ARRAY = 1, RAIN = 2, HEART = 3, BAGUA = 4, GIANT = 5;
+    public static final int SKILLS = 6;
+
+    // ---- X ค่ายกลกระบี่โคจร
+    /** กระบี่ 72 เล่มบินจากรัศมีหลังไหล่เข้าวงโคจร */
+    public static final int ARRAY_FORM = 24;
+    /** โคจรได้นานสุด (tick) แล้วสลายเอง */
+    public static final int ARRAY_MAX = 400;
+    /** ช่วงเวลาที่กระบี่เล่มแรก-เล่มสุดท้ายออกตัวตอนยิงฝูง */
+    public static final int ARRAY_SPREAD = 16;
+    public static final int ARRAY_FLIGHT = 12;
+    public static final int ARRAY_STICK = 10;
+    /** สลายกลับเป็นรัศมีหลังไหล่ */
+    public static final int ARRAY_RETURN = 16;
+    /** ตีอัตโนมัติทุกกี่ tick */
+    public static final int ARRAY_ATTACK_PERIOD = 10;
+
+    public static int arrayVolleyEnd() {
+        return ARRAY_SPREAD + ARRAY_FLIGHT + ARRAY_STICK;
+    }
+
+    // ---- C ฝนกระบี่
+    /** กระบี่เล่มเดียวพุ่งขึ้นฟ้าถึงก้อนเมฆ */
+    public static final int RAIN_THROW = 22;
+    /** เริ่มโปรยฝน */
+    public static final int RAIN_START = 30;
+    public static final double RAIN_CLOUD_H = 46.0;
+    public static final int RAIN_FADE = 26;
+    /** ความเร็วที่ก้อนเมฆ/จุดเป้าหมายเลื่อนตามเมาส์ได้สูงสุด (บล็อก/tick) */
+    public static final double RAIN_FOLLOW = 0.9;
+    /** ถ้าไม่ได้รับสัญญาณกดค้างเกินนี้ถือว่าปล่อยแล้ว */
+    public static final int RAIN_HOLD_TIMEOUT = 14;
+
+    // ---- V กระบี่ล็อกเป้า (ฟันครั้งแรก + วนฟัน 3 รอบ + บินกลับ)
+    public static final int HEART_OUT = 14;
+    public static final int HEART_LOOP = 13;
+    public static final int HEART_LOOPS = 3;
+    public static final int HEART_RETURN = 16;
+
+    /** tick ที่กระบี่ฟันโดนเป้า ครั้งที่ k = 0..HEART_LOOPS */
+    public static int heartHit(int k) {
+        return HEART_OUT + k * HEART_LOOP;
+    }
+
+    public static int heartTotal() {
+        return HEART_OUT + HEART_LOOPS * HEART_LOOP + HEART_RETURN;
+    }
+
+    // ---- B ค่ายปากั้ว (72 = 8 ทิศ x 9 เล่ม)
+    public static final int BAGUA_CLUSTERS = 8;
+    public static final int BAGUA_PER = 9;
+    public static final int BAGUA_FALL = 10;
+    /** กระบี่ปักครบทั้ง 72 เล่ม */
+    public static final int BAGUA_READY = 38;
+    /** ค่ายทำงานนานสุดก่อนพายุกระบี่ (นับจากพร้อม) */
+    public static final int BAGUA_ACTIVE = 100;
+    /** กระบี่ดึงตัวขึ้นเป็นพายุ */
+    public static final int BAGUA_STORM = 26;
+    /** ระเบิดตอนพายุผ่านไปกี่ tick */
+    public static final int BAGUA_BLAST = 14;
+    public static final int BAGUA_FADE = 24;
+    public static final double BAGUA_RADIUS = 11.5;
+    public static final double BAGUA_RING = 9.5;
+
+    /** tick ที่กระบี่เล่มที่ (cluster k, ลำดับ j) เริ่มตกลงมา */
+    public static double baguaDropStart(int k, int j) {
+        return 4 + k * 2.2 + j * 0.65;
+    }
+
+    // ---- N กระบี่ยักษ์
+    public static final int GIANT_GATHER = 40;
+    public static final int GIANT_HOLD = 14;
+    public static final int GIANT_SWING = 12;
+    public static final int GIANT_CARVE = 18;
+    public static final int GIANT_FADE = 28;
+    public static final double GIANT_SCALE = 12.0;
+    /** ด้ามกระบี่ยักษ์ตอนตั้ง: จุดหมุน (ท้ายด้าม) อยู่ห่างผู้ร่ายกี่บล็อก */
+    public static final double GIANT_PIVOT_AHEAD = 3.0;
+
+    public static int giantSwingStart() {
+        return GIANT_GATHER + GIANT_HOLD;
+    }
+
+    public static int giantImpact() {
+        return giantSwingStart() + GIANT_SWING;
+    }
+
+    public static int giantEnd() {
+        return giantImpact() + GIANT_CARVE + GIANT_FADE;
+    }
+
+    // ---- event ids (SW_EVENT)
+    public static final int EV_LAUNCH = 1;       // ARRAY: ยิงฝูงไปที่ vec
+    public static final int EV_STRIKE = 2;       // ARRAY: ตีอัตโนมัติที่ vec
+    public static final int EV_RAIN_AIM = 3;     // RAIN: เป้าหมายใหม่ vec
+    public static final int EV_RELEASE = 4;      // RAIN: ปล่อยปุ่ม
+    public static final int EV_STORM = 5;        // BAGUA: เริ่มพายุกระบี่
+    public static final int EV_HIT = 6;          // HEART: โดนเป้า ครั้งที่ extra (vec = ตำแหน่งปัจจุบันของเป้า)
+
+    private WuyouTimeline() {}
+
+    public static double clamp01(double v) {
+        return v < 0 ? 0 : Math.min(v, 1);
+    }
+
+    public static double smoother(double x) {
+        x = clamp01(x);
+        return x * x * x * (x * (x * 6 - 15) + 10);
+    }
+
+    public static double lerp(double a, double b, double k) {
+        return a + (b - a) * k;
+    }
+
+    /** ค่าสุ่มคงที่ 0..1 จาก (a,b) — ใช้ให้ทุก client เห็นรูปแบบเดียวกัน */
+    public static double hash(int a, int b) {
+        long h = a * 0x9E3779B97F4A7C15L + b * 0xC2B2AE3D27D4EB4FL + 0x165667B19E3779F9L;
+        h ^= (h >>> 29);
+        h *= 0xBF58476D1CE4E5B9L;
+        h ^= (h >>> 32);
+        return (h & 0xFFFFFFL) / (double) 0x1000000L;
+    }
+}

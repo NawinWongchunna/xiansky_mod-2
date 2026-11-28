@@ -1,6 +1,7 @@
 package dev.ascension.rings.mixin;
 
 import dev.ascension.rings.client.nine.NineStepState;
+import dev.ascension.rings.client.wuyou.WuyouState;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.client.util.math.MatrixStack;
@@ -22,6 +23,13 @@ public abstract class PlayerRendererMixin {
             float lean = (10.0f + 5.0f * (float) Math.sin(Math.PI * sw[0])) * sw[2];
             matrices.translate(0.0, 0.9, 0.0);
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-lean));
+            matrices.translate(0.0, -0.9, 0.0);
+        }
+        float rl = WuyouState.rideLean(player.getUuid(), tickDelta);
+        if (rl > 0.01f) {
+            // ขี่กระบี่ (Z): โน้มตัวไปข้างหน้าตามความเร็ว
+            matrices.translate(0.0, 0.9, 0.0);
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-rl));
             matrices.translate(0.0, -0.9, 0.0);
         }
         float k = NineStepState.dashPose(player.getUuid(), tickDelta);

@@ -5,6 +5,7 @@ import dev.ascension.rings.client.camera.CameraEffects;
 import dev.ascension.rings.client.nine.NineStepState;
 import dev.ascension.rings.client.sword.SwordCamera;
 import dev.ascension.rings.client.sword.SwordState;
+import dev.ascension.rings.client.wuyou.WuyouState;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,6 +21,11 @@ public abstract class GameRendererMixin {
         float nb = NineStepState.fovBoost(tickDelta);
         if (nb > 0.01f) {
             cir.setReturnValue(cir.getReturnValue() + nb);
+            return;
+        }
+        float wb = WuyouState.fovBoost(tickDelta);
+        if (wb > 0.01f) {
+            cir.setReturnValue(cir.getReturnValue() + wb);
             return;
         }
         float t = ClientState.cinematicTime(tickDelta);

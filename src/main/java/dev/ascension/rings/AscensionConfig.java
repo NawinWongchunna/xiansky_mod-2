@@ -60,6 +60,34 @@ public final class AscensionConfig {
     /** /lift ที่ไกลกว่านี้ (หรือข้ามมิติ) จะเปลี่ยนเป็นพุ่งเข้ารอยแหวกแล้ววาร์ป */
     public double nineStepMaxFlight = 420.0;
 
+    // ---- วิชาคุมกระบี่ (/summonsword แล้วกด Z X C V B N) ----
+    /** คูลดาวน์ทุกสกิลกระบี่ (tick) 100 = 5 วินาที */
+    public int wuyouCooldownTicks = 100;
+    /** Z ขี่กระบี่: ความเร็วบินปกติ / ตอนกด Ctrl (บล็อกต่อ tick) */
+    public double wuyouRideSpeed = 1.3;
+    public double wuyouRideBoost = 3.2;
+    /** X ค่ายกลโคจร: ดาเมจกระบี่ตีอัตโนมัติ / ดาเมจฝูงกระบี่ตอนยิง (ต่อระลอก) / ระยะตีอัตโนมัติ / ระยะเล็งไกลสุด */
+    public float wuyouArrayAutoDamage = 8.0f;
+    public float wuyouArrayVolleyDamage = 24.0f;
+    public double wuyouArrayReach = 18.0;
+    public double wuyouAimRange = 160.0;
+    /** C ฝนกระบี่: ดาเมจต่อ 10 tick / รัศมีฝน / รอยหลุมบนพื้น (ต้องเปิด destroyBlocks ด้วย) */
+    public float wuyouRainDamage = 8.0f;
+    public double wuyouRainRadius = 16.0;
+    public boolean wuyouRainCraters = true;
+    /** V กระบี่ล็อกเป้า: ดาเมจต่อการฟัน (4 ครั้ง) */
+    public float wuyouHeartDamage = 16.0f;
+    /** B ค่ายปากั้ว: ดาเมจต่อ 10 tick ในวง / ดาเมจพายุกระบี่ตอนท้าย */
+    public float wuyouBaguaDamage = 6.0f;
+    public float wuyouBaguaBlast = 40.0f;
+    /** N กระบี่ยักษ์: ดาเมจ / ความยาว / ครึ่งความกว้าง / ความลึกของร่อง (บล็อก) */
+    public float wuyouGiantDamage = 120.0f;
+    public double wuyouGiantLength = 62.0;
+    public double wuyouGiantHalfWidth = 5.5;
+    public double wuyouGiantDepth = 15.0;
+    /** กระบี่ตีอัตโนมัติ/ฝน โดนผู้เล่นคนอื่นด้วยไหม */
+    public boolean wuyouHitPlayers = false;
+
     /** เวอร์ชันของ config (v2 = คูลดาวน์ทุกสกิล 5 วินาที) */
     public int configVersion = 0;
 

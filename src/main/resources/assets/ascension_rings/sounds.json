@@ -102,5 +102,93 @@
         "stream": false
       }
     ]
+  },
+  "sw_summon": {
+    "sounds": [
+      {
+        "name": "ascension_rings:sw_summon",
+        "stream": false
+      }
+    ]
+  },
+  "sw_ride": {
+    "sounds": [
+      {
+        "name": "ascension_rings:sw_ride",
+        "stream": false
+      }
+    ]
+  },
+  "sw_form": {
+    "sounds": [
+      {
+        "name": "ascension_rings:sw_form",
+        "stream": false
+      }
+    ]
+  },
+  "sw_launch": {
+    "sounds": [
+      {
+        "name": "ascension_rings:sw_launch",
+        "stream": false
+      }
+    ]
+  },
+  "sw_hit": {
+    "sounds": [
+      {
+        "name": "ascension_rings:sw_hit",
+        "stream": false
+      }
+    ]
+  },
+  "sw_cloud": {
+    "sounds": [
+      {
+        "name": "ascension_rings:sw_cloud",
+        "stream": false
+      }
+    ]
+  },
+  "sw_pierce": {
+    "sounds": [
+      {
+        "name": "ascension_rings:sw_pierce",
+        "stream": false
+      }
+    ]
+  },
+  "sw_plant": {
+    "sounds": [
+      {
+        "name": "ascension_rings:sw_plant",
+        "stream": false
+      }
+    ]
+  },
+  "sw_storm": {
+    "sounds": [
+      {
+        "name": "ascension_rings:sw_storm",
+        "stream": false
+      }
+    ]
+  },
+  "sw_charge": {
+    "sounds": [
+      {
+        "name": "ascension_rings:sw_charge",
+        "stream": false
+      }
+    ]
+  },
+  "sw_slam": {
+    "sounds": [
+      {
+        "name": "ascension_rings:sw_slam",
+        "stream": false
+      }
+    ]
   }
 }

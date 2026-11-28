@@ -36,5 +36,19 @@ public final class Net {
     /** S2C: uuid (ยกเลิกกลางคัน) */
     public static final Identifier NS_END = new Identifier(AscensionMod.MOD_ID, "ns_end");
 
+    // ---- วิชาคุมกระบี่ (Wuyou) ----
+    /** S2C: uuid, boolean เปิด/ปิดโหมดถือกระบี่ (/summonsword) */
+    public static final Identifier SW_MODE = new Identifier(AscensionMod.MOD_ID, "sw_mode");
+    /** C2S: byte skill, byte action (0 กด / 1 กดค้าง / 2 ปล่อย), boolean hasAim (+3 double), int entityId */
+    public static final Identifier SW_CAST = new Identifier(AscensionMod.MOD_ID, "sw_cast");
+    /** S2C: uuid, byte kind, start xyz, dir xyz, aim xyz, int entityId */
+    public static final Identifier SW_START = new Identifier(AscensionMod.MOD_ID, "sw_start");
+    /** S2C: uuid, byte kind, byte event, vec xyz, int extra */
+    public static final Identifier SW_EVENT = new Identifier(AscensionMod.MOD_ID, "sw_event");
+    /** S2C: uuid, byte kind */
+    public static final Identifier SW_END = new Identifier(AscensionMod.MOD_ID, "sw_end");
+    /** S2C (ผู้ร่ายเท่านั้น): byte skill, int ticks คูลดาวน์ */
+    public static final Identifier SW_CD = new Identifier(AscensionMod.MOD_ID, "sw_cd");
+
     private Net() {}
 }

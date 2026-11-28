@@ -10,6 +10,10 @@ import dev.ascension.rings.client.vfx.SwordHud;
 import dev.ascension.rings.client.vfx.SwordRenderer;
 import dev.ascension.rings.client.vfx.YinYangHud;
 import dev.ascension.rings.client.vfx.YinYangRenderer;
+import dev.ascension.rings.client.vfx.WuyouHud;
+import dev.ascension.rings.client.vfx.WuyouRenderer;
+import dev.ascension.rings.client.wuyou.WuyouState;
+import dev.ascension.rings.WuyouTimeline;
 import dev.ascension.rings.client.yinyang.YinYangState;
 import dev.ascension.rings.network.Net;
 import net.fabricmc.api.ClientModInitializer;
@@ -38,6 +42,29 @@ public class AscensionClient implements ClientModInitializer {
     public static KeyBinding YINYANG_KEY;
     /** ปุ่มสกิล Nine-Step (เก้าก้าวย่างอากาศ) = V */
     public static KeyBinding NINESTEP_KEY;
+    /**
+     * วิชาคุมกระบี่ (กระบี่ไร้กังวล 72 เล่ม) เรียงตามลำดับ Z X C V B N = สกิล 1-6
+     * ช่อง V (index 3) ใช้ปุ่มเดียวกับ Nine-Step: ถ้าอยู่ในโหมดถือกระบี่ (/summonsword) จะเป็นกระบี่ล็อกเป้าแทน
+     */
+    public static final KeyBinding[] SW_KEYS = new KeyBinding[WuyouTimeline.SKILLS];
+
+    /** กำลังกดปุ่มสกิลกระบี่ตัวที่ skill อยู่หรือไม่ (ใช้กับฝนกระบี่ที่กดค้าง) */
+    public static boolean keyDown(int skill) {
+        KeyBinding k = skill >= 0 && skill < SW_KEYS.length ? SW_KEYS[skill] : null;
+        return k != null && k.isPressed();
+    }
+
+    private static KeyBinding swKey(String name, int code) {
+        return KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.ascension_rings." + name,
+                InputUtil.Type.KEYSYM,
+                code,
+                "key.categories.ascension_rings"));
+    }
+
+    private static Vec3d readVec(PacketByteBuf buf) {
+        return new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
+    }
 
     @Override
     public void onInitializeClient() {
@@ -64,6 +91,45 @@ public class AscensionClient implements ClientModInitializer {
                 InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_V,
                 "key.categories.ascension_rings"));
+
+        SW_KEYS[WuyouTimeline.RIDE] = swKey("sw_ride", GLFW.GLFW_KEY_Z);
+        SW_KEYS[WuyouTimeline.ARRAY] = swKey("sw_array", GLFW.GLFW_KEY_X);
+        SW_KEYS[WuyouTimeline.RAIN] = swKey("sw_rain", GLFW.GLFW_KEY_C);
+        SW_KEYS[WuyouTimeline.HEART] = NINESTEP_KEY;
+        SW_KEYS[WuyouTimeline.BAGUA] = swKey("sw_bagua", GLFW.GLFW_KEY_B);
+        SW_KEYS[WuyouTimeline.GIANT] = swKey("sw_giant", GLFW.GLFW_KEY_N);
+
+        ClientPlayNetworking.registerGlobalReceiver(Net.SW_MODE, (client, handler, buf, sender) -> {
+            UUID id = buf.readUuid();
+            boolean on = buf.readBoolean();
+            client.execute(() -> WuyouState.onMode(id, on));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Net.SW_START, (client, handler, buf, sender) -> {
+            UUID id = buf.readUuid();
+            int kind = buf.readByte();
+            Vec3d start = readVec(buf), dir = readVec(buf), aim = readVec(buf);
+            int entityId = buf.readInt();
+            client.execute(() -> WuyouState.onStart(id, kind, start, dir, aim, entityId));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Net.SW_EVENT, (client, handler, buf, sender) -> {
+            UUID id = buf.readUuid();
+            int kind = buf.readByte(), ev = buf.readByte();
+            Vec3d v = readVec(buf);
+            int extra = buf.readInt();
+            client.execute(() -> WuyouState.onEvent(id, kind, ev, v, extra));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Net.SW_END, (client, handler, buf, sender) -> {
+            UUID id = buf.readUuid();
+            int kind = buf.readByte();
+            client.execute(() -> WuyouState.onEnd(id, kind));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Net.SW_CD, (client, handler, buf, sender) -> {
+            int skill = buf.readByte();
+            int ticks = buf.readInt();
+            client.execute(() -> WuyouState.onCooldown(skill, ticks));
+        });
+
+        ClientTickEvents.START_CLIENT_TICK.register(WuyouState::driveRide);
 
         ClientPlayNetworking.registerGlobalReceiver(Net.NS_START, (client, handler, buf, sender) -> {
             UUID id = buf.readUuid();
@@ -158,7 +224,19 @@ public class AscensionClient implements ClientModInitializer {
                     ClientPlayNetworking.send(Net.YY_ACTIVATE, out);
                 }
             }
+            // วิชาคุมกระบี่: Z X C B N (ช่อง V อยู่ข้างล่างพร้อม Nine-Step)
+            for (int i = 0; i < SW_KEYS.length; i++) {
+                if (i == WuyouTimeline.HEART) continue;
+                while (SW_KEYS[i].wasPressed()) {
+                    if (client.player != null && client.currentScreen == null) WuyouState.press(client, i);
+                }
+            }
             while (NINESTEP_KEY.wasPressed()) {
+                if (WuyouState.localMode()) {
+                    // ถือกระบี่อยู่: V = กระบี่ล็อกเป้า (Nine-Step ใช้ไม่ได้)
+                    if (client.player != null && client.currentScreen == null) WuyouState.press(client, WuyouTimeline.HEART);
+                    continue;
+                }
                 AscensionMod.LOGGER.info("Nine-Step key pressed (screen={})", client.currentScreen);
                 if (client.player != null && client.currentScreen == null && !YinYangState.inRealm
                         && !ClientState.isLocalActive() && !SwordState.isLocalActive() && !NineStepState.isLocalActive()) {
@@ -178,21 +256,25 @@ public class AscensionClient implements ClientModInitializer {
             NineStepState.tick(client);
             SwordState.tick(client);
             YinYangState.tick(client);
+            WuyouState.tick(client);
         });
 
         WorldRenderEvents.AFTER_TRANSLUCENT.register(AscensionRenderer::render);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(SwordRenderer::render);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(YinYangRenderer::render);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(NineStepRenderer::render);
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(WuyouRenderer::render);
         HudRenderCallback.EVENT.register(AscensionHud::render);
         HudRenderCallback.EVENT.register(SwordHud::render);
         HudRenderCallback.EVENT.register(YinYangHud::render);
         HudRenderCallback.EVENT.register(NineStepHud::render);
+        HudRenderCallback.EVENT.register(WuyouHud::render);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ClientState.clear();
             SwordState.clear();
             YinYangState.clear();
             NineStepState.clear();
+            WuyouState.clear();
         });
     }
 
@@ -205,14 +287,31 @@ public class AscensionClient implements ClientModInitializer {
     private static void freeDefaultKey(net.minecraft.client.MinecraftClient client) {
         if (keyFreed) return;
         keyFreed = true;
+        boolean changed = false;
         KeyBinding social = client.options.socialInteractionsKey;
         if (social.getDefaultKey().getCode() == GLFW.GLFW_KEY_P
                 && social.equals(ACTIVATE_KEY) == false
                 && social.getBoundKeyTranslationKey().equals(ACTIVATE_KEY.getBoundKeyTranslationKey())) {
             social.setBoundKey(InputUtil.UNKNOWN_KEY);
+            changed = true;
+            AscensionMod.LOGGER.info("Unbound Social Interactions from P so the Ascension key works");
+        }
+        // วิชาคุมกระบี่: vanilla ผูก C / X ไว้กับ Save/Load Toolbar Activator -> ย้ายออกถ้ายังเป็นค่าเริ่มต้นอยู่
+        KeyBinding[] vanilla = {client.options.saveToolbarActivatorKey, client.options.loadToolbarActivatorKey};
+        KeyBinding[] ours = {SW_KEYS[WuyouTimeline.RAIN], SW_KEYS[WuyouTimeline.ARRAY]};
+        for (KeyBinding v : vanilla) {
+            for (KeyBinding o : ours) {
+                if (v != o && v.getBoundKeyTranslationKey().equals(o.getBoundKeyTranslationKey())
+                        && v.getBoundKeyTranslationKey().equals(v.getDefaultKey().getTranslationKey())) {
+                    v.setBoundKey(InputUtil.UNKNOWN_KEY);
+                    changed = true;
+                    AscensionMod.LOGGER.info("Unbound {} so the sword skill key works", v.getTranslationKey());
+                }
+            }
+        }
+        if (changed) {
             KeyBinding.updateKeysByCode();
             client.options.write();
-            AscensionMod.LOGGER.info("Unbound Social Interactions from P so the Ascension key works");
         }
     }
 }

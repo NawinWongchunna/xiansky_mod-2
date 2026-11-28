@@ -22,6 +22,18 @@ public final class ModSounds {
     public static final SoundEvent NS_DASH = reg("ns_dash");
     public static final SoundEvent NS_BOOM = reg("ns_boom");
 
+    public static final SoundEvent SW_SUMMON = reg("sw_summon");
+    public static final SoundEvent SW_RIDE = reg("sw_ride");
+    public static final SoundEvent SW_FORM = reg("sw_form");
+    public static final SoundEvent SW_LAUNCH = reg("sw_launch");
+    public static final SoundEvent SW_HIT = reg("sw_hit");
+    public static final SoundEvent SW_CLOUD = reg("sw_cloud");
+    public static final SoundEvent SW_PIERCE = reg("sw_pierce");
+    public static final SoundEvent SW_PLANT = reg("sw_plant");
+    public static final SoundEvent SW_STORM = reg("sw_storm");
+    public static final SoundEvent SW_CHARGE = reg("sw_charge");
+    public static final SoundEvent SW_SLAM = reg("sw_slam");
+
     private ModSounds() {}
 
     private static SoundEvent reg(String name) {
