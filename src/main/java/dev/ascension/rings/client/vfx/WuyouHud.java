@@ -69,6 +69,13 @@ public final class WuyouHud {
         ctx.drawCenteredTextWithShadow(mc.textRenderer, Text.translatable("hud.ascension_rings.sw_controls"),
                 x0 + rowW / 2, y0 + WuyouTimeline.SKILLS * (rowH + gap) + 1, 0xFFCDB98A);
 
+        // ---- ท่ากระบี่ปัจจุบัน (กดปุ่มสลับท่า)
+        WuyouState.Stance stance = WuyouState.stanceOf(mc.player.getUuid());
+        String stKey = AscensionClient.SW_STANCE_KEY == null ? "H" : AscensionClient.SW_STANCE_KEY.getBoundKeyLocalizedText().getString();
+        ctx.drawCenteredTextWithShadow(mc.textRenderer,
+                Text.translatable("hud.ascension_rings.sw_stance_" + stance.cur).append(Text.literal("  [" + stKey + "]")),
+                x0 + rowW / 2, y0 + WuyouTimeline.SKILLS * (rowH + gap) + 12, 0xFFFFE7A0);
+
         // ---- คำใบ้ของสกิลที่กำลังใช้
         if (active) {
             String hint = null;

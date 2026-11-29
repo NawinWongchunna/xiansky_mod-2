@@ -40,5 +40,9 @@
   "hud.ascension_rings.sw_hint_4": "คลิกซ้ายอีกครั้งเพื่อปล่อยพายุกระบี่",
   "key.ascension_rings.sw_next": "สกิลกระบี่: เปลี่ยนสกิลถัดไป (Shift = ย้อนกลับ) ใช้สกิลด้วยคลิกซ้าย",
   "hud.ascension_rings.sw_controls": "R เปลี่ยนสกิล  |  คลิกซ้าย ใช้",
-  "key.ascension_rings.sw_summon": "เรียก/เก็บกระบี่ไร้กังวล 72 เล่ม"
+  "key.ascension_rings.sw_summon": "เรียก/เก็บกระบี่ไร้กังวล 72 เล่ม",
+  "key.ascension_rings.sw_stance": "สลับท่ากระบี่ (ถือมือ / หลังหลายเล่ม / หลังเล็งหน้า)",
+  "hud.ascension_rings.sw_stance_0": "ท่า: ถือมือ",
+  "hud.ascension_rings.sw_stance_1": "ท่า: ฝูงกระบี่หลังตัว",
+  "hud.ascension_rings.sw_stance_2": "ท่า: หลังตัวเล็งหน้า"
 }

@@ -39,6 +39,8 @@ public final class Net {
     // ---- วิชาคุมกระบี่ (Wuyou) ----
     /** C2S: (ว่าง) กดปุ่ม L = เรียก/เก็บกระบี่ */
     public static final Identifier SW_TOGGLE = new Identifier(AscensionMod.MOD_ID, "sw_toggle");
+    /** C2S: byte ท่ากระบี่ที่ต้องการ (0 ถือมือ / 1 หลังหลายเล่ม / 2 หลังเล็งหน้า); S2C: uuid, byte ท่าของผู้เล่นคนนั้น */
+    public static final Identifier SW_STANCE = new Identifier(AscensionMod.MOD_ID, "sw_stance");
     /** S2C: uuid, boolean เปิด/ปิดโหมดถือกระบี่ (/summonsword), boolean fx (true = เล่นฉากเรียก/เก็บกระบี่) */
     public static final Identifier SW_MODE = new Identifier(AscensionMod.MOD_ID, "sw_mode");
     /** C2S: byte skill, byte action (0 กด / 1 กดค้าง / 2 ปล่อย), boolean hasAim (+3 double), int entityId */

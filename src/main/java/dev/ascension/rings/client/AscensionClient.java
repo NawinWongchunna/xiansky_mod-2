@@ -51,6 +51,7 @@ public class AscensionClient implements ClientModInitializer {
     public static KeyBinding SW_NEXT_KEY;
     /** L = เรียก/เก็บกระบี่ไร้กังวล 72 เล่ม (กระบี่พุ่งแหวกมิติสวรรค์จากฟ้า) */
     public static KeyBinding SW_SUMMON_KEY;
+    public static KeyBinding SW_STANCE_KEY;
 
     /** กำลังกดปุ่มสกิลกระบี่ตัวที่ skill อยู่หรือไม่ (ใช้กับฝนกระบี่ที่กดค้าง) */
     public static boolean keyDown(int skill) {
@@ -104,12 +105,22 @@ public class AscensionClient implements ClientModInitializer {
         SW_KEYS[WuyouTimeline.GIANT] = swKey("sw_giant", GLFW.GLFW_KEY_N);
         SW_NEXT_KEY = swKey("sw_next", GLFW.GLFW_KEY_R);
         SW_SUMMON_KEY = swKey("sw_summon", GLFW.GLFW_KEY_L);
+        SW_STANCE_KEY = swKey("sw_stance", GLFW.GLFW_KEY_H);
 
         ClientPlayNetworking.registerGlobalReceiver(Net.SW_MODE, (client, handler, buf, sender) -> {
             UUID id = buf.readUuid();
             boolean on = buf.readBoolean();
             boolean fx = buf.readBoolean();
             client.execute(() -> WuyouState.onMode(id, on, fx));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Net.SW_STANCE, (client, handler, buf, sender) -> {
+            UUID id = buf.readUuid();
+            int st = buf.readByte();
+            // ท่าของผู้เล่นเองตัดสินฝั่ง client (กันกระตุกจากแพ็กเก็ตสะท้อนกลับ) รับเฉพาะของคนอื่น
+            client.execute(() -> {
+                if (client.player != null && id.equals(client.player.getUuid())) return;
+                WuyouState.setStance(id, st, false);
+            });
         });
         ClientPlayNetworking.registerGlobalReceiver(Net.SW_START, (client, handler, buf, sender) -> {
             UUID id = buf.readUuid();
@@ -244,6 +255,12 @@ public class AscensionClient implements ClientModInitializer {
                 long win = client.getWindow().getHandle();
                 boolean back = InputUtil.isKeyPressed(win, GLFW.GLFW_KEY_LEFT_SHIFT) || InputUtil.isKeyPressed(win, GLFW.GLFW_KEY_RIGHT_SHIFT);
                 WuyouState.cycle(client, back ? -1 : 1);
+            }
+            // H = สลับท่ากระบี่ (ถือมือ → หลังหลายเล่ม → หลังเล็งหน้า), Shift+H ย้อน
+            while (SW_STANCE_KEY.wasPressed()) {
+                long win = client.getWindow().getHandle();
+                boolean back = InputUtil.isKeyPressed(win, GLFW.GLFW_KEY_LEFT_SHIFT) || InputUtil.isKeyPressed(win, GLFW.GLFW_KEY_RIGHT_SHIFT);
+                if (client.currentScreen == null) WuyouState.cycleStance(client, back ? -1 : 1);
             }
             for (int i = 0; i < SW_KEYS.length; i++) {
                 if (i == WuyouTimeline.HEART) continue;

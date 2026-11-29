@@ -198,5 +198,13 @@
         "stream": false
       }
     ]
+  },
+  "sw_stance": {
+    "sounds": [
+      {
+        "name": "ascension_rings:sw_stance",
+        "stream": false
+      }
+    ]
   }
 }

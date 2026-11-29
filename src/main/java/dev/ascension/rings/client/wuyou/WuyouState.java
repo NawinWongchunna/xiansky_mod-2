@@ -112,11 +112,61 @@ public final class WuyouState {
 
     public static final Map<UUID, Summon> SUMMONS = new LinkedHashMap<>();
 
+    /** ท่ากระบี่ของแต่ละคน: cur = ท่าปัจจุบัน, prev = ท่าก่อนหน้า (ไว้ทำอนิเมชันเปลี่ยนท่า), at = clientTick ตอนเปลี่ยน */
+    public static final class Stance {
+        public int cur = WuyouTimeline.ST_HAND, prev = WuyouTimeline.ST_HAND;
+        public double at = -1000;
+    }
+
+    public static final Map<UUID, Stance> STANCES = new LinkedHashMap<>();
+
+    public static Stance stanceOf(UUID id) {
+        return STANCES.computeIfAbsent(id, k -> new Stance());
+    }
+
+    /** เปลี่ยนท่าฝั่ง client + เสียง; send = ส่งให้ server (เมื่อเป็นการกดของผู้เล่นเอง) */
+    public static void setStance(UUID id, int st, boolean send) {
+        if (st < 0 || st >= WuyouTimeline.STANCES) return;
+        Stance s = stanceOf(id);
+        if (s.cur == st) return;
+        s.prev = s.cur;
+        s.cur = st;
+        s.at = clientTick;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world != null) {
+            PlayerEntity p = mc.world.getPlayerByUuid(id);
+            if (p != null) {
+                float pitch = st == WuyouTimeline.ST_HAND ? 0.9f : (st == WuyouTimeline.ST_AIM ? 1.15f : 1.0f);
+                mc.world.playSound(p.getX(), p.getY() + 1.2, p.getZ(), ModSounds.SW_STANCE, SoundCategory.PLAYERS, 1.4f, pitch, false);
+            }
+        }
+        if (send && mc.player != null && mc.player.getUuid().equals(id)) {
+            PacketByteBuf b = PacketByteBufs.create();
+            b.writeByte(st);
+            ClientPlayNetworking.send(Net.SW_STANCE, b);
+        }
+    }
+
+    /** ปุ่ม H: สลับท่า ถือมือ → หลังหลายเล่ม → หลังเล็งหน้า (dir = -1 ย้อนกลับ) */
+    public static void cycleStance(MinecraftClient mc, int dir) {
+        if (mc.player == null || !localMode()) return;
+        UUID id = mc.player.getUuid();
+        if (SUMMONS.containsKey(id)) return;
+        Run r = RUNS.get(id);
+        if (r != null && r.endAt < 0) return;
+        Stance s = stanceOf(id);
+        if (clientTick - s.at < 8) return;
+        setStance(id, (s.cur + dir + WuyouTimeline.STANCES) % WuyouTimeline.STANCES, true);
+    }
+
     public static void onMode(UUID id, boolean on, boolean fx) {
-        if (on) MODE.add(id);
-        else {
+        if (on) {
+            MODE.add(id);
+            STANCES.put(id, new Stance());
+        } else {
             MODE.remove(id);
             RUNS.remove(id);
+            STANCES.remove(id);
         }
         SUMMONS.remove(id);
         if (!fx) return;
@@ -135,9 +185,7 @@ public final class WuyouState {
         s.rift = p.getPos().add(0, 1.6, 0).add(fwd.multiply(WuyouTimeline.SUMMON_DIST))
                 .add(0, WuyouTimeline.SUMMON_HEIGHT, 0).add(side.multiply(9.0));
         SUMMONS.put(id, s);
-        if (on) {
-            mc.world.playSound(s.rift.x, s.rift.y, s.rift.z, ModSounds.SW_RIFT, SoundCategory.PLAYERS, 14f, 1f, false);
-        }
+        mc.world.playSound(s.rift.x, s.rift.y, s.rift.z, ModSounds.SW_RIFT, SoundCategory.PLAYERS, on ? 14f : 10f, on ? 1f : 1.12f, false);
     }
 
     public static void onStart(UUID id, int kind, Vec3d start, Vec3d dir, Vec3d aim, int entityId) {
@@ -154,6 +202,7 @@ public final class WuyouState {
         RUNS.put(id, r);
         SUMMONS.remove(id);
         MODE.add(id);
+        if (stanceOf(id).cur == WuyouTimeline.ST_HAND) setStance(id, WuyouTimeline.ST_BACK, false);
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player != null && mc.player.getUuid().equals(id)) {
             titleKind = kind;
@@ -206,6 +255,7 @@ public final class WuyouState {
         RUNS.clear();
         MODE.clear();
         SUMMONS.clear();
+        STANCES.clear();
         java.util.Arrays.fill(CD_END, 0);
     }
 
@@ -532,11 +582,19 @@ public final class WuyouState {
         while (it.hasNext()) {
             Summon s = it.next();
             s.ticks++;
-            if (s.on && s.ticks == WuyouTimeline.SUMMON_OPEN + 6 && mc.world != null) {
-                PlayerEntity p = mc.world.getPlayerByUuid(s.id);
-                if (p != null) {
-                    // กระบี่ชุดแรกมาถึงตัว: เสียงกระบี่ 72 เล่มชักออกจากฝัก
-                    mc.world.playSound(p.getX(), p.getY() + 1.2, p.getZ(), ModSounds.SW_SUMMON, SoundCategory.PLAYERS, 4f, 1f, false);
+            PlayerEntity p = mc.world == null ? null : mc.world.getPlayerByUuid(s.id);
+            if (p != null) {
+                if (s.on && s.ticks == WuyouTimeline.SUMMON_OUT + WuyouTimeline.SUMMON_FLY) {
+                    // กระบี่ลงถึงมือ: เสียงกระบี่เข้ามือ + ประกายแตก
+                    Vec3d h = hand(p, 1.0f);
+                    mc.world.playSound(h.x, h.y, h.z, ModSounds.SW_SUMMON, SoundCategory.PLAYERS, 4f, 1f, false);
+                    for (int k = 0; k < 26; k++) {
+                        spark(mc.world, ParticleTypes.END_ROD, h.add(rnd() * 0.3, rnd() * 0.3, rnd() * 0.3),
+                                rnd() * 0.25, 0.04 + RNG.nextDouble() * 0.2, rnd() * 0.25);
+                    }
+                } else if (!s.on && s.ticks == WuyouTimeline.DISMISS_OUT) {
+                    Vec3d h = hand(p, 1.0f);
+                    mc.world.playSound(h.x, h.y, h.z, ModSounds.SW_SUMMON, SoundCategory.PLAYERS, 3f, 0.75f, false);
                 }
             }
             int total = s.on ? WuyouTimeline.SUMMON_TOTAL : WuyouTimeline.DISMISS_TOTAL;

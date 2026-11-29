@@ -59,6 +59,12 @@ public class AscensionMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(Net.SW_TOGGLE,
                 (server, player, handler, buf, responseSender) -> server.execute(() -> WuyouServer.toggleFromKey(player)));
 
+        ServerPlayNetworking.registerGlobalReceiver(Net.SW_STANCE,
+                (server, player, handler, buf, responseSender) -> {
+                    int st = buf.readByte();
+                    server.execute(() -> WuyouServer.setStance(player, st));
+                });
+
         ServerTickEvents.END_SERVER_TICK.register(AscensionServer::tick);
         ServerTickEvents.END_SERVER_TICK.register(WuyouServer::tick);
         ServerTickEvents.END_SERVER_TICK.register(NineStepServer::tick);

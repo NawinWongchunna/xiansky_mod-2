@@ -40,5 +40,9 @@
   "hud.ascension_rings.sw_hint_4": "Left Click again to unleash the sword storm",
   "key.ascension_rings.sw_next": "Sword skill: next (Shift = previous). Use it with Left Click",
   "hud.ascension_rings.sw_controls": "R switch  |  Left Click use",
-  "key.ascension_rings.sw_summon": "Summon / sheathe the Wuyou Sword (72 swords)"
+  "key.ascension_rings.sw_summon": "Summon / sheathe the Wuyou Sword (72 swords)",
+  "key.ascension_rings.sw_stance": "Switch sword stance (hand / behind / aimed)",
+  "hud.ascension_rings.sw_stance_0": "Stance: In Hand",
+  "hud.ascension_rings.sw_stance_1": "Stance: Swords Behind",
+  "hud.ascension_rings.sw_stance_2": "Stance: Aimed Forward"
 }

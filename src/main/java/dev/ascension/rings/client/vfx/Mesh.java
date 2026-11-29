@@ -7,10 +7,10 @@ import java.util.Arrays;
 /**
  * ตาข่าย 3 มิติที่ "บันทึก" ไว้ในหน่วยความจำ (ยังไม่แตะ OpenGL) — ใช้ Vec3d อย่างเดียว
  * 1 quad = 4 จุดยอดติดกัน; สามเหลี่ยมจะซ้ำจุดสุดท้ายเป็น quad เสื่อม
- * จุดยอดละ 12 ค่า: x y z | nx ny nz | r g b | emissive | alpha | twoSided
+ * จุดยอดละ 13 ค่า: x y z | nx ny nz | r g b | emissive | alpha | twoSided | spec (0 = ผิวด้าน, 1 = โลหะเงาสะท้อนฉาก)
  */
 final class Mesh {
-    static final int STRIDE = 12;
+    static final int STRIDE = 13;
     static final Vec3d UP = new Vec3d(0, 1, 0);
 
     double[] d = new double[STRIDE * 4096];
@@ -19,6 +19,8 @@ final class Mesh {
     /** ค่าปัจจุบันที่ใช้กับจุดยอดถัดไป */
     float alpha = 1f;
     boolean twoSided = false;
+    /** ความเป็นโลหะของจุดยอดถัดไป (0 = ผิวด้านแบบเดิม) — โมเดลที่ตั้งค่านี้ต้องคืนค่าเดิมเมื่อจบ */
+    float spec = 0f;
 
     int vertexCount() {
         return count;
@@ -43,6 +45,7 @@ final class Mesh {
         d[o + 9] = emis;
         d[o + 10] = alpha;
         d[o + 11] = twoSided ? 1 : 0;
+        d[o + 12] = spec;
         count++;
     }
 

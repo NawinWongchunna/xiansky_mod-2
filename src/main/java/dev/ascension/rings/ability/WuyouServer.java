@@ -77,6 +77,8 @@ public final class WuyouServer {
     private static final Set<UUID> MODE = new HashSet<>();
     private static final Map<UUID, long[]> CD = new HashMap<>();
     private static final Map<UUID, Integer> LAST_TOGGLE = new HashMap<>();
+    /** ท่ากระบี่ของแต่ละคน (0 ถือมือ / 1 หลังหลายเล่ม / 2 หลังเล็งหน้า) — เก็บไว้ซิงก์ให้คนที่เพิ่งเข้าเกม */
+    private static final Map<UUID, Integer> STANCE = new HashMap<>();
     private static final Random RNG = new Random();
 
     private WuyouServer() {}
@@ -109,12 +111,13 @@ public final class WuyouServer {
         if (on == MODE.contains(id)) return;
         if (on) {
             MODE.add(id);
+            STANCE.put(id, WuyouTimeline.ST_HAND);
             // เสียงตอนเรียกกระบี่ client เล่นเองตามฉากรอยแหวกบนฟ้า
             p.sendMessage(Text.translatable("message.ascension_rings.sw_on").formatted(Formatting.GOLD), true);
         } else {
             endRun(p, null, 0);
             MODE.remove(id);
-            sound(p.getServerWorld(), p.getPos().add(0, 1.2, 0), ModSounds.SW_SUMMON, 3f, 0.6f);
+            STANCE.remove(id);
             p.sendMessage(Text.translatable("message.ascension_rings.sw_off").formatted(Formatting.GRAY), true);
         }
         MinecraftServer server = p.getServer();
@@ -132,9 +135,30 @@ public final class WuyouServer {
         ServerPlayNetworking.send(to, Net.SW_MODE, b);
     }
 
-    /** ผู้เล่นเพิ่งเข้าเกม: บอกว่าใครกำลังถือกระบี่อยู่บ้าง */
+    /** ผู้เล่นเพิ่งเข้าเกม: บอกว่าใครกำลังถือกระบี่อยู่บ้าง (และอยู่ท่าไหน) */
     public static void syncTo(ServerPlayerEntity joining) {
-        for (UUID id : MODE) sendMode(joining, id, true, false);
+        for (UUID id : MODE) {
+            sendMode(joining, id, true, false);
+            sendStance(joining, id, STANCE.getOrDefault(id, WuyouTimeline.ST_HAND));
+        }
+    }
+
+    /** เปลี่ยนท่ากระบี่ (ปุ่ม H) แล้วบอกทุกคน */
+    public static void setStance(ServerPlayerEntity p, int st) {
+        UUID id = p.getUuid();
+        if (!MODE.contains(id) || st < 0 || st >= WuyouTimeline.STANCES) return;
+        if (STANCE.getOrDefault(id, WuyouTimeline.ST_HAND) == st) return;
+        STANCE.put(id, st);
+        MinecraftServer server = p.getServer();
+        if (server == null) return;
+        for (ServerPlayerEntity t : server.getPlayerManager().getPlayerList()) sendStance(t, id, st);
+    }
+
+    private static void sendStance(ServerPlayerEntity to, UUID id, int st) {
+        PacketByteBuf b = PacketByteBufs.create();
+        b.writeUuid(id);
+        b.writeByte(st);
+        ServerPlayNetworking.send(to, Net.SW_STANCE, b);
     }
 
     // ------------------------------------------------------------------ รับคำสั่งจากปุ่ม
@@ -337,6 +361,7 @@ public final class WuyouServer {
                 ServerPlayerEntity p = server.getPlayerManager().getPlayer(id);
                 if (p == null) {
                     MODE.remove(id);
+                    STANCE.remove(id);
                 } else if (!p.isAlive()) {
                     setMode(p, false);
                 }
@@ -645,6 +670,7 @@ public final class WuyouServer {
     public static void abort(ServerPlayerEntity p) {
         endRun(p, null, 0);
         MODE.remove(p.getUuid());
+        STANCE.remove(p.getUuid());
         CD.remove(p.getUuid());
     }
 

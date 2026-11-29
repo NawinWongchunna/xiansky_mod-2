@@ -14,6 +14,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,6 +26,21 @@ import java.util.UUID;
  */
 public final class WuyouRenderer {
     private static final Identifier FLARE = new Identifier(AscensionMod.MOD_ID, "textures/vfx/yy/flare_white.png");
+    /** ภาพแสงนุ่ม ๆ (สร้างเอง ทอง-ขาว): ฟุ้ง / วงคลื่น / เสาแสง / ลำแสงบาง / รอยแหวกมิติ 12 เฟรม (ปิด → เปิดเต็ม) */
+    static final Identifier TEX_GLOW = wuyouTex("glow");
+    static final Identifier TEX_RING = wuyouTex("shock_ring");
+    static final Identifier TEX_BEAM = wuyouTex("beam");
+    static final Identifier TEX_RAY = wuyouTex("ray");
+    static final int RIFT_FRAMES = 12;
+    static final Identifier[] TEX_RIFT = new Identifier[RIFT_FRAMES];
+
+    static {
+        for (int i = 0; i < RIFT_FRAMES; i++) TEX_RIFT[i] = wuyouTex(String.format("rift_%02d", i));
+    }
+
+    private static Identifier wuyouTex(String name) {
+        return new Identifier(AscensionMod.MOD_ID, "textures/vfx/wuyou/" + name + ".png");
+    }
     static final Mesh SOLID = new Mesh();
     static final Mesh GLOW = new Mesh();
     static final Vec3d UP = new Vec3d(0, 1, 0);
@@ -42,6 +58,15 @@ public final class WuyouRenderer {
     }
 
     private static final List<Flare> FLARES = new ArrayList<>();
+
+    /** ภาพแสงแบบแผ่น (วางตามแกน right/up) หรือหันเข้ากล้อง — วาดทีหลังโมเดลทึบ แบบบวกแสง */
+    private static final class Sprite {
+        Identifier tex;
+        Vec3d c, r, u;
+        float a;
+    }
+
+    private static final List<Sprite> SPRITES = new ArrayList<>();
     private static final Map<UUID, Float> HALO = new HashMap<>();
     private static long lastNs = 0;
 
@@ -72,6 +97,63 @@ public final class WuyouRenderer {
         FLARES.add(f);
     }
 
+    /** แผ่นภาพนุ่ม ๆ: right/up = เวกเตอร์ครึ่งความกว้าง/ครึ่งความสูง */
+    static void sprite(Identifier tex, Vec3d c, Vec3d right, Vec3d up, float a) {
+        if (a <= 0.01f) return;
+        Sprite s = new Sprite();
+        s.tex = tex;
+        s.c = c;
+        s.r = right;
+        s.u = up;
+        s.a = Math.min(1f, a);
+        SPRITES.add(s);
+    }
+
+    /** แผ่นภาพนุ่ม ๆ หันเข้ากล้อง (half = ครึ่งขนาด) */
+    static void spriteBB(Identifier tex, Vec3d c, double half, double roll, float a) {
+        if (a <= 0.01f || half <= 0.01) return;
+        double cs = Math.cos(roll), sn = Math.sin(roll);
+        Vec3d right = F.camRight.multiply(cs).add(F.camUp.multiply(sn)).multiply(half);
+        Vec3d up = F.camUp.multiply(cs).subtract(F.camRight.multiply(sn)).multiply(half);
+        sprite(tex, c, right, up, a);
+    }
+
+    // ------------------------------------------------------------------ แสงนุ่ม (แทนแผ่น/วงแหวน/ทรงกระบอกที่ขอบแข็ง)
+
+    /** วงคลื่นแสงนุ่มบนระนาบ ex/ey — r = รัศมีเส้นสว่างของวง (ภาพวงสว่างสุดที่ 80% ของขอบแผ่น) */
+    static void softRing(Vec3d c, Vec3d ex, Vec3d ey, double r, float a) {
+        if (r <= 0.05 || a <= 0.01f) return;
+        double h = r / 0.80;
+        sprite(TEX_RING, c, ex.multiply(h), ey.multiply(h), a);
+    }
+
+    /** เสาแสงนุ่มตั้งตรง — แผ่นภาพหมุนรอบแกนตั้งให้หันเข้ากล้องเสมอ (ไม่เห็นเป็นเหลี่ยม/ลายทาง) */
+    static void softPillar(Vec3d base, double height, double halfW, float a) {
+        if (height <= 0.1 || halfW <= 0.01 || a <= 0.01f) return;
+        Vec3d toCam = F.cam.subtract(base);
+        Vec3d hor = new Vec3d(toCam.x, 0, toCam.z);
+        Vec3d right = hor.lengthSquared() < 1.0e-8 ? F.camRight : UP.crossProduct(hor).normalize();
+        sprite(TEX_BEAM, base.add(0, height * 0.5, 0), right.multiply(halfW), UP.multiply(height * 0.5), a);
+    }
+
+    /** ฟุ้งแสงกลมนุ่ม หันเข้ากล้อง */
+    static void softGlow(Vec3d c, double half, float a) {
+        spriteBB(TEX_GLOW, c, half, 0, a);
+    }
+
+    /** ลำแสงบางแฉกออกจากจุด c (หันเข้ากล้อง) n เส้น ยาว len กว้าง w */
+    static void rays(Vec3d c, double len, double w, int n, double rot, float a) {
+        if (len <= 0.05 || a <= 0.01f) return;
+        for (int k = 0; k < n; k++) {
+            double phi = rot + k * (2.0 * Math.PI / n) + (WuyouTimeline.hash(k, 77) - 0.5) * 0.5;
+            double ln = len * (0.55 + 0.45 * WuyouTimeline.hash(k, 78));
+            double cs = Math.cos(phi), sn = Math.sin(phi);
+            Vec3d dir = F.camRight.multiply(cs).add(F.camUp.multiply(sn));
+            Vec3d perp = F.camRight.multiply(-sn).add(F.camUp.multiply(cs));
+            sprite(TEX_RAY, c.add(dir.multiply(ln * 0.5)), perp.multiply(w * 0.5), dir.multiply(-ln * 0.5), a);
+        }
+    }
+
     public static void render(WorldRenderContext ctx) {
         if (WuyouState.MODE.isEmpty() && WuyouState.RUNS.isEmpty() && WuyouState.SUMMONS.isEmpty()) {
             if (!HALO.isEmpty()) HALO.clear();
@@ -94,12 +176,13 @@ public final class WuyouRenderer {
         SOLID.alpha = 1f;
         GLOW.alpha = 1f;
         FLARES.clear();
+        SPRITES.clear();
 
         for (UUID id : WuyouState.MODE) {
             PlayerEntity p = world.getPlayerByUuid(id);
             if (p == null || p.isSpectator() || p.isInvisible()) continue;
             if (WuyouState.SUMMONS.containsKey(id)) {
-                // กำลังเล่นฉากเรียกกระบี่: กระบี่ทั้งหมดถูกวาดโดย drawSummon (กันรัศมีซ้อน/ค่อยเฟดเข้าหลังจบ)
+                // กำลังเล่นฉากเรียกกระบี่: กระบี่ถูกวาดโดย WuyouSummon (กันวาดซ้อน)
                 HALO.put(id, 1f);
                 continue;
             }
@@ -107,7 +190,7 @@ public final class WuyouRenderer {
         }
         for (WuyouState.Summon sum : WuyouState.SUMMONS.values()) {
             PlayerEntity p = world.getPlayerByUuid(sum.id);
-            if (p != null && !p.isSpectator() && !p.isInvisible()) WuyouRenderB.drawSummon(sum, p);
+            if (p != null && !p.isSpectator() && !p.isInvisible()) WuyouSummon.draw(sum, p);
         }
         for (WuyouState.Run r : WuyouState.RUNS.values()) {
             PlayerEntity p = world.getPlayerByUuid(r.uuid);
@@ -130,6 +213,16 @@ public final class WuyouRenderer {
             for (Flare fl : FLARES) g.billboard(fl.p, fl.size, fl.roll, fl.a);
             g.end();
         }
+        if (!SPRITES.isEmpty()) {
+            // รวมตามภาพ (บวกแสง ลำดับไม่มีผล) แล้ววาดทีละภาพ
+            Map<Identifier, List<Sprite>> by = new LinkedHashMap<>();
+            for (Sprite sp : SPRITES) by.computeIfAbsent(sp.tex, k -> new ArrayList<>()).add(sp);
+            for (Map.Entry<Identifier, List<Sprite>> en : by.entrySet()) {
+                AscensionRenderer.Batch g = new AscensionRenderer.Batch(en.getKey(), true, F);
+                for (Sprite sp : en.getValue()) g.quad(sp.c, sp.r, sp.u, sp.a);
+                g.end();
+            }
+        }
         AscensionRenderer.endWorldState();
     }
 
@@ -143,14 +236,8 @@ public final class WuyouRenderer {
         HALO.put(id, a);
         if (a < 0.02f) return;
         int skip0 = (kind == WuyouTimeline.RAIN || kind == WuyouTimeline.HEART || kind == WuyouTimeline.RIDE) ? 1 : 0;
-        Vec3d feet = p.getLerpedPos(TD);
-        double yaw = MathHelper.lerpAngleDegrees(TD, p.prevBodyYaw, p.bodyYaw);
-        for (int i = skip0; i < WuyouTimeline.SWORDS; i++) {
-            WuyouFx.draw(SOLID, null, WuyouFx.haloPose(i, feet, yaw, T), T, 1, a);
-        }
-        // แสงอ่อนๆ หลังไหล่
-        flare(feet.add(0, 1.45, 0).subtract(WuyouFx.norm(new Vec3d(-Math.sin(Math.toRadians(yaw)), 0, Math.cos(Math.toRadians(yaw)))).multiply(0.9)),
-                1.6, T * 0.01, 0.16f * a);
+        // วาดตามท่า (ถือมือ / หลังหลายเล่ม / หลังเล็งหน้า) รวมอนิเมชันเปลี่ยนท่า
+        WuyouStance.draw(id, p, skip0, a, TD, T);
     }
 
     // ------------------------------------------------------------------ Z ขี่กระบี่
@@ -174,7 +261,7 @@ public final class WuyouRenderer {
         // วงแสงตอนกระบี่ปรากฏ
         if (age < 16) {
             double rr = 0.8 + age * 0.55;
-            WuyouFx.flatRing(GLOW, feet.add(0, 0.06, 0), FX, FZ, rr * 0.9, rr, WuyouFx.GOLD, (float) (1.0 - age / 16.0));
+            softRing(feet.add(0, 0.06, 0), FX, FZ, rr, (float) (1.0 - age / 16.0));
         }
 
         // รอยแสงตามหลัง (ยิ่งเร็วยิ่งชัด)
@@ -328,7 +415,7 @@ public final class WuyouRenderer {
                 Vec3d ex = WuyouFx.norm(q0.mid().subtract(center));
                 Vec3d ey = WuyouFx.norm(q0.w.crossProduct(ex));
                 double R = WuyouFx.RING_R[j];
-                WuyouFx.flatRing(GLOW, center, ex, ey, R - 0.035, R + 0.035, j % 2 == 0 ? WuyouFx.GOLD : WuyouFx.PALE, 0.30f * ringA);
+                softRing(center, ex, ey, R, 0.30f * ringA);
             }
             flare(center, 4.0 + 0.4 * Math.sin(t * 0.2), t * 0.02, 0.22f * ringA);
         }
@@ -343,7 +430,8 @@ public final class WuyouRenderer {
                 if (age < 0 || age > 10) continue;
                 double rr = 1.5 + age * 1.5;
                 float al = (float) (1.0 - age / 10.0);
-                WuyouFx.flatRing(GLOW, q.add(0, 0.2, 0), FX, FZ, rr * 0.9, rr, k % 2 == 0 ? WuyouFx.WHITE : WuyouFx.GOLD, al);
+                softRing(q.add(0, 0.2, 0), FX, FZ, rr, al);
+                softGlow(q.add(0, 0.6, 0), 3.0 * al + 0.6, al * 0.5f);
                 flare(q.add(0, 0.8, 0), 6.0 * al + 1.0, age * 0.1, al * 0.8f);
             }
         }
@@ -389,8 +477,8 @@ public final class WuyouRenderer {
         if (la > 0.02f) {
             double rr = 1.1 + 1.8 * (1.0 - sm(t / 9.0));
             double rot = t * 0.12;
-            WuyouFx.flatRing(GLOW, tgt, F.camRight, F.camUp, rr - 0.05, rr, WuyouFx.GOLD, la);
-            WuyouFx.flatRing(GLOW, tgt, F.camRight, F.camUp, rr * 0.55 - 0.03, rr * 0.55, WuyouFx.WHITE, la * 0.8f);
+            softRing(tgt, F.camRight, F.camUp, rr, la);
+            softRing(tgt, F.camRight, F.camUp, rr * 0.55, la * 0.8f);
             GLOW.alpha = la;
             for (int k = 0; k < 4; k++) {
                 double a0 = rot + k * Math.PI / 2;
@@ -405,8 +493,9 @@ public final class WuyouRenderer {
             double age = r.ticks - r.hitAt[k] + TD;
             if (age < 0 || age > 10) continue;
             float al = (float) (1.0 - age / 10.0);
-            WuyouFx.flatRing(GLOW, tgt, F.camRight, F.camUp, 0.4 + age * 0.5 - 0.08, 0.4 + age * 0.5, WuyouFx.WHITE, al);
-            WuyouFx.flatRing(GLOW, tgt, FX, FZ, 0.6 + age * 0.7 - 0.1, 0.6 + age * 0.7, WuyouFx.GOLD, al);
+            softRing(tgt, F.camRight, F.camUp, 0.4 + age * 0.5, al);
+            softRing(tgt, FX, FZ, 0.6 + age * 0.7, al);
+            rays(tgt, 2.4 + age * 0.35, 0.5, 8, r.hitAt[k] * 1.7, al * 0.8f);
             flare(tgt, 2.6 * al + 0.5, age * 0.2, al);
         }
     }

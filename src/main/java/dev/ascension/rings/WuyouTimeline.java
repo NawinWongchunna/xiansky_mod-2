@@ -10,22 +10,27 @@ public final class WuyouTimeline {
     public static final int RIDE = 0, ARRAY = 1, RAIN = 2, HEART = 3, BAGUA = 4, GIANT = 5;
     public static final int SKILLS = 6;
 
-    // ---- เรียก/เก็บกระบี่ (ปุ่ม L หรือ /summonsword): กระบี่พุ่งแหวกมิติสวรรค์จากฟ้าไกลลงมา
-    /** รอยแหวกมิติบนฟ้าเปิดก่อนกระบี่เล่มแรกพุ่งออก */
-    public static final int SUMMON_OPEN = 10;
-    /** กระบี่เล่มแรก-เล่มสุดท้ายพุ่งออกจากรอยแหวกห่างกันกี่ tick */
-    public static final int SUMMON_SPREAD = 24;
-    /** เวลาบินจากรอยแหวกมาถึงตำแหน่งหลังไหล่ */
-    public static final int SUMMON_FLY = 22;
-    public static final int SUMMON_TOTAL = SUMMON_OPEN + SUMMON_SPREAD + SUMMON_FLY + 4;
+    // ---- เรียก/เก็บกระบี่ (ปุ่ม L หรือ /summonsword): รอยแหวกมิติสวรรค์ค่อย ๆ เปิดบนฟ้าไกล → กระบี่เล่มเดียวบินออกมาอยู่ในมือ
+    /** รอยแหวกค่อย ๆ เปิด (รอยขีดบาง ๆ → รอยแยกเต็ม) */
+    public static final int SUMMON_OPEN = 34;
+    /** tick ที่ปลายกระบี่เริ่มโผล่ออกจากรอยแหวก */
+    public static final int SUMMON_OUT = 26;
+    /** เวลาบินจากรอยแหวกมาถึงมือ */
+    public static final int SUMMON_FLY = 40;
+    public static final int SUMMON_TOTAL = SUMMON_OUT + SUMMON_FLY + 20;
     /** รอยแหวกอยู่ไกลจากผู้เล่นตามทิศที่มองกี่บล็อก / สูงกว่าสายตากี่บล็อก (ไม่ใช่เหนือหัว) */
-    public static final double SUMMON_DIST = 56.0;
-    public static final double SUMMON_HEIGHT = 24.0;
-    // เก็บกระบี่: กระบี่พุ่งกลับขึ้นรอยแหวกบนฟ้า
-    public static final int DISMISS_OPEN = 6;
-    public static final int DISMISS_SPREAD = 18;
-    public static final int DISMISS_FLY = 16;
-    public static final int DISMISS_TOTAL = DISMISS_OPEN + DISMISS_SPREAD + DISMISS_FLY + 10;
+    public static final double SUMMON_DIST = 52.0;
+    public static final double SUMMON_HEIGHT = 22.0;
+    // เก็บกระบี่: กระบี่หลุดจากมือ บินกลับเข้ารอยแหวก แล้วรอยแหวกปิด
+    public static final int DISMISS_OPEN = 22;
+    public static final int DISMISS_OUT = 10;
+    public static final int DISMISS_FLY = 34;
+    public static final int DISMISS_TOTAL = DISMISS_OUT + DISMISS_FLY + 20;
+
+    // ---- ท่ากระบี่: 0 ถือที่มือ (เล่มเดียว) / 1 รัศมีหลายเล่มอยู่หลังตัว / 2 อยู่หลังแล้วเล็งไปข้างหน้า
+    public static final int ST_HAND = 0, ST_BACK = 1, ST_AIM = 2, STANCES = 3;
+    /** เวลาเปลี่ยนท่า (tick) */
+    public static final int STANCE_DUR = 24;
 
     // ---- X ค่ายกลกระบี่โคจร
     /** กระบี่ 72 เล่มบินจากรัศมีหลังไหล่เข้าวงโคจร */
