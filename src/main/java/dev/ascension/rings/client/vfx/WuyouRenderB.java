@@ -54,7 +54,7 @@ final class WuyouRenderB {
                 Vec3d wide = WuyouRenderer.wideToCam(a, pos);
                 WuyouSwordModel.trail(GLOW, pts, wide, 0.34, al);
                 GLOW.alpha = 0.55f * al;
-                GLOW.ribbon(pts, wide, 0.55, 0.0, WuyouFx.GOLD, 1f);
+                GLOW.ribbonSmooth(pts, wide, 0.55, 0.0, WuyouFx.GOLD, 1f);
                 GLOW.alpha = 1f;
                 WuyouRenderer.flare(pos, 1.8, T * 0.06, 0.8f * al);
             }
@@ -117,7 +117,7 @@ final class WuyouRenderB {
                 Vec3d tip = new Vec3d(d.x, d.y1 - 0.45, d.z);
                 Pose sp = new Pose(tip.subtract(a.multiply(WuyouSwordModel.LEN * s)), a, new Vec3d(Math.cos(d.yaw), 0, Math.sin(d.yaw)), s);
                 sp.w = WuyouFx.perp(a, sp.w);
-                WuyouFx.draw(SOLID, null, sp, T, 0, al);
+                WuyouFx.draw(SOLID, null, sp, T, -1, al);
                 if (a2 < 3.0 && Math.floorMod((int) (d.x * 13 + d.z * 7), 3) == 0) {
                     WuyouRenderer.flare(new Vec3d(d.x, d.y1 + 0.3, d.z), 1.1 * (1.0 - a2 / 3.0) + 0.2, 0, (float) (1.0 - a2 / 3.0) * live);
                 }
@@ -205,9 +205,9 @@ final class WuyouRenderB {
                 if (trail != null) {
                     Vec3d wide = WuyouRenderer.wideToCam(WuyouFx.norm(trail[0].subtract(trail[trail.length - 1])), trail[0]);
                     GLOW.alpha = 0.3f * live;
-                    GLOW.ribbon(trail, wide, 0.30, 0.0, WuyouFx.GOLD, 1f);
+                    GLOW.ribbonSmooth(trail, wide, 0.30, 0.0, WuyouFx.GOLD, 1f);
                     GLOW.alpha = 0.8f * live;
-                    GLOW.ribbon(trail, wide, 0.08, 0.0, WuyouFx.WHITE, 1f);
+                    GLOW.ribbonSmooth(trail, wide, 0.08, 0.0, WuyouFx.WHITE, 1f);
                     GLOW.alpha = 1f;
                 }
             }
@@ -310,9 +310,9 @@ final class WuyouRenderB {
                 if (u < 1.0) {
                     Vec3d wide = WuyouRenderer.wideToCam(a, path[0]);
                     GLOW.alpha = 0.32f * al;
-                    GLOW.ribbon(path, wide, 0.22, 0.0, WuyouFx.GOLD, 1f);
+                    GLOW.ribbonSmooth(path, wide, 0.22, 0.0, WuyouFx.GOLD, 1f);
                     GLOW.alpha = 0.8f * al;
-                    GLOW.ribbon(path, wide, 0.05, 0.0, WuyouFx.WHITE, 1f);
+                    GLOW.ribbonSmooth(path, wide, 0.05, 0.0, WuyouFx.WHITE, 1f);
                     GLOW.alpha = 1f;
                 }
             }
@@ -345,12 +345,12 @@ final class WuyouRenderB {
         // ---- เงาโค้งของการฟัน
         if (t > SW0 - 2 && t < IMP + 16) {
             float fa = (float) (1.0 - sm((t - IMP) / 14.0)) * fadeOut;
-            final int n = 10;
+            final int n = 22;
             Vec3d[] tipPts = new Vec3d[n];
             Vec3d[] inner = new Vec3d[n];
             double[] ths = new double[n];
             for (int k = 0; k < n; k++) {
-                ths[k] = WuyouState.giantTheta(t - k * 0.7);
+                ths[k] = WuyouState.giantTheta(t - k * 0.32);
                 Vec3d ak = UP.multiply(Math.cos(ths[k])).add(fwd.multiply(Math.sin(ths[k])));
                 tipPts[k] = pivot.add(ak.multiply(51.0));
                 inner[k] = pivot.add(ak.multiply(24.0));
@@ -365,7 +365,7 @@ final class WuyouRenderB {
                 GLOW.quad(m0, tipPts[k], tipPts[k + 1], m1, null, WuyouFx.WHITE, 1f);
             }
             GLOW.alpha = 0.65f * fa;
-            GLOW.ribbon(tipPts, side, 1.6, 0.0, WuyouFx.WHITE, 1f);
+            GLOW.ribbonSmooth(tipPts, side, 1.6, 0.0, WuyouFx.WHITE, 1f);
             GLOW.alpha = 1f;
         }
 
@@ -524,9 +524,9 @@ final class WuyouRenderB {
             Vec3d wide = WuyouRenderer.wideToCam(a, pos);
             double w = Math.max(0.18, 0.45 * s);
             GLOW.alpha = 0.34f * al;
-            GLOW.ribbon(trail, wide, w, 0.0, WuyouFx.GOLD, 1f);
+            GLOW.ribbonSmooth(trail, wide, w, 0.0, WuyouFx.GOLD, 1f);
             GLOW.alpha = 0.9f * al;
-            GLOW.ribbon(trail, wide, w * 0.28, 0.0, WuyouFx.WHITE, 1f);
+            GLOW.ribbonSmooth(trail, wide, w * 0.28, 0.0, WuyouFx.WHITE, 1f);
             GLOW.alpha = 1f;
             if (hero) WuyouRenderer.flare(pos, 4.0, T * 0.05, 0.8f * al);
         }

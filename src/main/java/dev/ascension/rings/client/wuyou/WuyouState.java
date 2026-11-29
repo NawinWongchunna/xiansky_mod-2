@@ -51,7 +51,8 @@ public final class WuyouState {
 
     public static final class Drop {
         public double x, z, y0, y1, yaw, tx, tz;
-        public int t0, fall;
+        /** เวลาเริ่มตก (tick แบบมีเศษ: ทยอยปล่อยต่อเนื่องภายใน tick เดียว) และเวลาที่ใช้ตก */
+        public double t0, fall;
     }
 
     public static final class Run {
@@ -597,11 +598,13 @@ public final class WuyouState {
             r.fovS += (target - r.fovS) * 0.15f;
             if (r.endAt >= 0) r.fovS *= 0.8f;
             if (r.endAt < 0) {
-                int n = sp > cfg.wuyouRideSpeed * 1.6 ? 4 : 2;
+                int n = sp > cfg.wuyouRideSpeed * 1.6 ? 6 : 3;
                 Vec3d back = r.vel.lengthSquared() > 1.0e-4 ? r.vel.normalize().multiply(-1) : UP;
                 for (int k = 0; k < n; k++) {
+                    // กระจายตามระยะที่เพิ่งบินผ่านใน tick นี้ (ไม่กองเป็นก้อนที่ปลาย tick)
+                    Vec3d lag = r.vel.multiply(-RNG.nextDouble());
                     spark(w, k % 3 == 0 ? ParticleTypes.FIREWORK : ParticleTypes.END_ROD,
-                            pos.add(rnd() * 0.8 + back.x * 1.5, 0.05 + rnd() * 0.15, rnd() * 0.8 + back.z * 1.5),
+                            pos.add(lag).add(rnd() * 0.8 + back.x * 1.5, 0.05 + rnd() * 0.15, rnd() * 0.8 + back.z * 1.5),
                             back.x * 0.05, 0.005, back.z * 0.05);
                 }
                 if (r.ticks % 3 == 0) spark(w, ParticleTypes.CLOUD, pos.add(back.multiply(1.2)), rnd() * 0.02, 0.0, rnd() * 0.02);
@@ -666,8 +669,12 @@ public final class WuyouState {
 
         // กระบี่เล่มเดียวพุ่งขึ้นฟ้า: ประกายตามทาง + ระเบิดแสงตอนทะลุเมฆ
         if (r.ticks <= WuyouTimeline.RAIN_THROW + 10 && pl != null) {
-            Vec3d p = rainHeroPath(r.ticks, r.start.add(0, 1.4, 0), cloud);
-            for (int k = 0; k < 3; k++) spark(w, ParticleTypes.END_ROD, p.add(rnd() * 0.4, rnd() * 0.4, rnd() * 0.4), 0, -0.02, 0);
+            Vec3d h0 = r.start.add(0, 1.4, 0);
+            for (int k = 0; k < 7; k++) {
+                // เรียงประกายตามทางที่กระบี่เพิ่งบินผ่านใน tick นี้ → เป็นสายต่อเนื่อง
+                Vec3d p = rainHeroPath(Math.max(0.0, r.ticks - RNG.nextDouble()), h0, cloud);
+                spark(w, ParticleTypes.END_ROD, p.add(rnd() * 0.4, rnd() * 0.4, rnd() * 0.4), 0, -0.02, 0);
+            }
         }
         if (r.ticks == WuyouTimeline.RAIN_THROW) {
             for (int k = 0; k < 60; k++) {
@@ -687,8 +694,9 @@ public final class WuyouState {
                 int bx = (int) Math.floor(d.x), bz = (int) Math.floor(d.z);
                 d.y1 = w.isChunkLoaded(bx >> 4, bz >> 4) ? w.getTopY(Heightmap.Type.MOTION_BLOCKING, bx, bz) : r.tgt.y;
                 d.y0 = cloud.y - 1.0 - RNG.nextDouble() * 2.0;
-                d.t0 = r.ticks;
-                d.fall = 9 + RNG.nextInt(6);
+                // กระจายเวลาเกิดภายใน tick (ไม่ปล่อยพร้อมกันทีเดียว) → สายฝนไหลต่อเนื่อง ไม่เป็นชั้นๆ 20 ครั้ง/วินาที
+                d.t0 = r.ticks + (i + RNG.nextDouble()) / 22.0;
+                d.fall = 9.0 + RNG.nextDouble() * 6.0;
                 d.yaw = RNG.nextDouble() * Math.PI * 2;
                 d.tx = rnd() * 0.18;
                 d.tz = rnd() * 0.18;
@@ -697,7 +705,8 @@ public final class WuyouState {
         }
         int sparks = 0;
         for (Drop d : r.drops) {
-            if (r.ticks - d.t0 == d.fall && sparks < 7 && RNG.nextInt(3) == 0) {
+            double since = r.ticks - d.t0 - d.fall;
+            if (since >= 0.0 && since < 1.0 && sparks < 7 && RNG.nextInt(3) == 0) {
                 sparks++;
                 spark(w, ParticleTypes.END_ROD, new Vec3d(d.x, d.y1 + 0.2, d.z), rnd() * 0.15, 0.1 + RNG.nextDouble() * 0.15, rnd() * 0.15);
             }
@@ -712,8 +721,11 @@ public final class WuyouState {
         if (e instanceof LivingEntity le && le.isAlive()) r.hitPos = le.getPos().add(0, le.getHeight() * 0.5, 0);
         if (pl == null) return;
         Vec3d hand0 = r.start.add(0, 1.4, 0);
-        Vec3d p = heartPath(r.ticks, hand0, r.hitPos, hand(pl, 1.0f));
-        for (int k = 0; k < 2; k++) spark(w, ParticleTypes.END_ROD, p.add(rnd() * 0.3, rnd() * 0.3, rnd() * 0.3), 0, 0, 0);
+        Vec3d hnd = hand(pl, 1.0f);
+        for (int k = 0; k < 5; k++) {
+            Vec3d p = heartPath(Math.max(0.0, r.ticks - RNG.nextDouble()), hand0, r.hitPos, hnd);
+            spark(w, ParticleTypes.END_ROD, p.add(rnd() * 0.3, rnd() * 0.3, rnd() * 0.3), 0, 0, 0);
+        }
         for (int k = 0; k <= WuyouTimeline.HEART_LOOPS; k++) {
             if (r.ticks == WuyouTimeline.heartHit(k)) {
                 for (int n = 0; n < 26; n++) {
@@ -792,16 +804,22 @@ public final class WuyouState {
         if (t >= impact && t < impact + WuyouTimeline.GIANT_CARVE) {
             double L = AscensionConfig.get().wuyouGiantLength;
             double d = WuyouTimeline.GIANT_PIVOT_AHEAD + L * (t - impact + 1.0) / WuyouTimeline.GIANT_CARVE;
-            Vec3d front = r.start.add(fwd.multiply(d));
+            double step = L / WuyouTimeline.GIANT_CARVE;       // ระยะที่ร่องเดินหน้าต่อ tick
             Vec3d side = new Vec3d(-fwd.z, 0, fwd.x);
             double hw = AscensionConfig.get().wuyouGiantHalfWidth;
-            spark(w, ParticleTypes.EXPLOSION, front.add(side.multiply(rnd() * hw)), 0, 0, 0);
-            for (int k = 0; k < 10; k++) {
-                Vec3d q = front.add(side.multiply(rnd() * hw * 2)).add(0, rnd() * 1.5, 0);
+            for (int k = 0; k < 3; k++) {
+                Vec3d fr = r.start.add(fwd.multiply(d - step * RNG.nextDouble()));
+                spark(w, ParticleTypes.EXPLOSION, fr.add(side.multiply(rnd() * hw)), 0, 0, 0);
+            }
+            for (int k = 0; k < 16; k++) {
+                // กระจายตลอดช่วงที่ร่องเพิ่งขยายใน tick นี้ ไม่กองที่ปลายร่องอย่างเดียว
+                Vec3d fr = r.start.add(fwd.multiply(d - step * RNG.nextDouble()));
+                Vec3d q = fr.add(side.multiply(rnd() * hw * 2)).add(0, rnd() * 1.5, 0);
                 spark(w, k % 2 == 0 ? ParticleTypes.CLOUD : ParticleTypes.LARGE_SMOKE, q, rnd() * 0.3, 0.2 + RNG.nextDouble() * 0.5, rnd() * 0.3);
             }
-            for (int k = 0; k < 8; k++) {
-                spark(w, ParticleTypes.END_ROD, front.add(side.multiply(rnd() * hw * 2)), rnd() * 0.4, 0.4 + RNG.nextDouble() * 0.9, rnd() * 0.4);
+            for (int k = 0; k < 12; k++) {
+                Vec3d fr = r.start.add(fwd.multiply(d - step * RNG.nextDouble()));
+                spark(w, ParticleTypes.END_ROD, fr.add(side.multiply(rnd() * hw * 2)), rnd() * 0.4, 0.4 + RNG.nextDouble() * 0.9, rnd() * 0.4);
             }
         }
     }

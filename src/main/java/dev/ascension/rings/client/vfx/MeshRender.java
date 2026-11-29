@@ -58,7 +58,8 @@ final class MeshRender {
                 facing = -facing;
             }
             double nl = Math.max(0.0, nx * LIGHT.x + ny * LIGHT.y + nz * LIGHT.z);
-            double rim = Math.pow(1.0 - Math.min(1.0, Math.abs(facing)), 2.5);
+            double rq = 1.0 - Math.min(1.0, Math.abs(facing));
+            double rim = rq * rq * Math.sqrt(rq);
             float emis = (float) d[o + 9];
             float sh = (float) (lit.ambient + 0.55 * nl);
             float k = sh * (1f - emis) + emis;

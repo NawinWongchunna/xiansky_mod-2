@@ -139,6 +139,35 @@ final class Mesh {
         twoSided = old;
     }
 
+    /**
+     * ริบบิ้นโค้งเนียน: เติมจุดแบบ Catmull-Rom ระหว่างจุดที่ส่งมา
+     * (เส้นทางที่เก็บเป็นจุด/ tick จะไม่เป็นเหลี่ยม แม้กระบี่พุ่งเร็ว)
+     */
+    void ribbonSmooth(Vec3d[] pts, Vec3d wide, double w0, double w1, float[] col, float emis) {
+        int n = pts.length;
+        ribbon(smoothPath(pts, n >= 20 ? 2 : (n >= 8 ? 3 : 4)), wide, w0, w1, col, emis);
+    }
+
+    static Vec3d[] smoothPath(Vec3d[] p, int sub) {
+        int n = p.length;
+        if (n < 3 || sub < 2) return p;
+        Vec3d[] o = new Vec3d[(n - 1) * sub + 1];
+        int c = 0;
+        for (int i = 0; i < n - 1; i++) {
+            Vec3d p0 = p[Math.max(0, i - 1)], p1 = p[i], p2 = p[i + 1], p3 = p[Math.min(n - 1, i + 2)];
+            for (int s = 0; s < sub; s++) {
+                double t = (double) s / sub, t2 = t * t, t3 = t2 * t;
+                o[c++] = new Vec3d(cr(p0.x, p1.x, p2.x, p3.x, t, t2, t3), cr(p0.y, p1.y, p2.y, p3.y, t, t2, t3), cr(p0.z, p1.z, p2.z, p3.z, t, t2, t3));
+            }
+        }
+        o[c] = p[n - 1];
+        return o;
+    }
+
+    private static double cr(double a, double b, double c, double d, double t, double t2, double t3) {
+        return 0.5 * ((2.0 * b) + (-a + c) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2 + (-a + 3.0 * b - 3.0 * c + d) * t3);
+    }
+
     /** ทรงกลม (UV) รัศมี r ที่ c */
     void sphere(Vec3d c, double r, int seg, float[] col, float emis) {
         for (int i = 0; i < seg; i++) {

@@ -155,13 +155,13 @@ final class WuyouSwordModel {
 
     /**
      * กระบี่แบบเบา (LOD) สำหรับฝูง 72 เล่ม / ฝนกระบี่นับพัน: ใบ 3-4 ท่อน + การ์ดทอง + ด้าม ~14 quad
-     * lod 0 = เบาสุด (ฝน), 1 = กลาง (ฝูง)
+     * lod -1 = เบาจิ๋ว (กระบี่ที่ปักพื้นแล้ว), 0 = เบา (ฝน), 1 = กลาง (ฝูง)
      */
     static void lite(Mesh m, Vec3d o, Vec3d a, Vec3d w, double s, int lod) {
         Vec3d n = a.crossProduct(w).normalize();
         boolean ts = m.twoSided;
         m.twoSided = true;
-        int seg = lod >= 1 ? 4 : 3;
+        int seg = lod >= 1 ? 4 : (lod < 0 ? 2 : 3);
         float em = 0.55f;
         for (int i = 0; i < seg; i++) {
             double u0 = (double) i / seg, u1 = (double) (i + 1) / seg;
@@ -180,7 +180,7 @@ final class WuyouSwordModel {
         double gw = 0.38 * s;
         m.quad(o.subtract(w.multiply(gw)).subtract(a.multiply(0.035 * s)), o.add(w.multiply(gw)).subtract(a.multiply(0.035 * s)),
                 o.add(w.multiply(gw * 0.8)).add(a.multiply(0.10 * s)), o.subtract(w.multiply(gw * 0.8)).add(a.multiply(0.10 * s)), o, GOLD, 0.8f);
-        m.limb(o, o.subtract(a.multiply(GRIP * s)), 0.05 * s, 0.045 * s, lod >= 1 ? WRAP : GOLD_D, 0.55f);
+        if (lod >= 0) m.limb(o, o.subtract(a.multiply(GRIP * s)), 0.05 * s, 0.045 * s, lod >= 1 ? WRAP : GOLD_D, 0.55f);
         m.twoSided = ts;
     }
 
@@ -217,11 +217,11 @@ final class WuyouSwordModel {
         boolean ts = m.twoSided;
         m.twoSided = true;
         m.alpha = alpha * 0.26f;
-        m.ribbon(pts, wide, width * 2.6, 0.0, SILK, 1f);
+        m.ribbonSmooth(pts, wide, width * 2.6, 0.0, SILK, 1f);
         m.alpha = alpha * 0.55f;
-        m.ribbon(pts, wide, width * 1.2, 0.0, JADE, 1f);
+        m.ribbonSmooth(pts, wide, width * 1.2, 0.0, JADE, 1f);
         m.alpha = alpha * 0.95f;
-        m.ribbon(pts, wide, width * 0.40, 0.0, EDGE, 1f);
+        m.ribbonSmooth(pts, wide, width * 0.40, 0.0, EDGE, 1f);
         m.twoSided = ts;
         m.alpha = old;
     }
