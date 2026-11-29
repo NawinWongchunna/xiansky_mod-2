@@ -76,6 +76,7 @@ public final class WuyouServer {
     private static final Map<UUID, Run> ACTIVE = new HashMap<>();
     private static final Set<UUID> MODE = new HashSet<>();
     private static final Map<UUID, long[]> CD = new HashMap<>();
+    private static final Map<UUID, Integer> LAST_TOGGLE = new HashMap<>();
     private static final Random RNG = new Random();
 
     private WuyouServer() {}
@@ -94,12 +95,21 @@ public final class WuyouServer {
         setMode(p, !MODE.contains(p.getUuid()));
     }
 
+    /** ปุ่ม L: กันกดรัวจนฉากเรียกกระบี่ซ้อนกัน (ห่างกันอย่างน้อย 1.5 วินาที) */
+    public static void toggleFromKey(ServerPlayerEntity p) {
+        UUID id = p.getUuid();
+        Integer last = LAST_TOGGLE.get(id);
+        if (last != null && p.age - last < 30 && p.age >= last) return;
+        LAST_TOGGLE.put(id, p.age);
+        toggleMode(p);
+    }
+
     public static void setMode(ServerPlayerEntity p, boolean on) {
         UUID id = p.getUuid();
         if (on == MODE.contains(id)) return;
         if (on) {
             MODE.add(id);
-            sound(p.getServerWorld(), p.getPos().add(0, 1.2, 0), ModSounds.SW_SUMMON, 4f, 1f);
+            // เสียงตอนเรียกกระบี่ client เล่นเองตามฉากรอยแหวกบนฟ้า
             p.sendMessage(Text.translatable("message.ascension_rings.sw_on").formatted(Formatting.GOLD), true);
         } else {
             endRun(p, null, 0);
@@ -110,20 +120,21 @@ public final class WuyouServer {
         MinecraftServer server = p.getServer();
         if (server == null) return;
         for (ServerPlayerEntity t : server.getPlayerManager().getPlayerList()) {
-            sendMode(t, id, on);
+            sendMode(t, id, on, true);
         }
     }
 
-    private static void sendMode(ServerPlayerEntity to, UUID id, boolean on) {
+    private static void sendMode(ServerPlayerEntity to, UUID id, boolean on, boolean fx) {
         PacketByteBuf b = PacketByteBufs.create();
         b.writeUuid(id);
         b.writeBoolean(on);
+        b.writeBoolean(fx);
         ServerPlayNetworking.send(to, Net.SW_MODE, b);
     }
 
     /** ผู้เล่นเพิ่งเข้าเกม: บอกว่าใครกำลังถือกระบี่อยู่บ้าง */
     public static void syncTo(ServerPlayerEntity joining) {
-        for (UUID id : MODE) sendMode(joining, id, true);
+        for (UUID id : MODE) sendMode(joining, id, true, false);
     }
 
     // ------------------------------------------------------------------ รับคำสั่งจากปุ่ม

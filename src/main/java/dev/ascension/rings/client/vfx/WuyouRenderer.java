@@ -73,7 +73,7 @@ public final class WuyouRenderer {
     }
 
     public static void render(WorldRenderContext ctx) {
-        if (WuyouState.MODE.isEmpty() && WuyouState.RUNS.isEmpty()) {
+        if (WuyouState.MODE.isEmpty() && WuyouState.RUNS.isEmpty() && WuyouState.SUMMONS.isEmpty()) {
             if (!HALO.isEmpty()) HALO.clear();
             return;
         }
@@ -98,7 +98,16 @@ public final class WuyouRenderer {
         for (UUID id : WuyouState.MODE) {
             PlayerEntity p = world.getPlayerByUuid(id);
             if (p == null || p.isSpectator() || p.isInvisible()) continue;
+            if (WuyouState.SUMMONS.containsKey(id)) {
+                // กำลังเล่นฉากเรียกกระบี่: กระบี่ทั้งหมดถูกวาดโดย drawSummon (กันรัศมีซ้อน/ค่อยเฟดเข้าหลังจบ)
+                HALO.put(id, 1f);
+                continue;
+            }
             drawHalo(id, p, WuyouState.RUNS.get(id), dt);
+        }
+        for (WuyouState.Summon sum : WuyouState.SUMMONS.values()) {
+            PlayerEntity p = world.getPlayerByUuid(sum.id);
+            if (p != null && !p.isSpectator() && !p.isInvisible()) WuyouRenderB.drawSummon(sum, p);
         }
         for (WuyouState.Run r : WuyouState.RUNS.values()) {
             PlayerEntity p = world.getPlayerByUuid(r.uuid);

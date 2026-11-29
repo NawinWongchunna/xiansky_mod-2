@@ -10,6 +10,23 @@ public final class WuyouTimeline {
     public static final int RIDE = 0, ARRAY = 1, RAIN = 2, HEART = 3, BAGUA = 4, GIANT = 5;
     public static final int SKILLS = 6;
 
+    // ---- เรียก/เก็บกระบี่ (ปุ่ม L หรือ /summonsword): กระบี่พุ่งแหวกมิติสวรรค์จากฟ้าไกลลงมา
+    /** รอยแหวกมิติบนฟ้าเปิดก่อนกระบี่เล่มแรกพุ่งออก */
+    public static final int SUMMON_OPEN = 10;
+    /** กระบี่เล่มแรก-เล่มสุดท้ายพุ่งออกจากรอยแหวกห่างกันกี่ tick */
+    public static final int SUMMON_SPREAD = 24;
+    /** เวลาบินจากรอยแหวกมาถึงตำแหน่งหลังไหล่ */
+    public static final int SUMMON_FLY = 22;
+    public static final int SUMMON_TOTAL = SUMMON_OPEN + SUMMON_SPREAD + SUMMON_FLY + 4;
+    /** รอยแหวกอยู่ไกลจากผู้เล่นตามทิศที่มองกี่บล็อก / สูงกว่าสายตากี่บล็อก (ไม่ใช่เหนือหัว) */
+    public static final double SUMMON_DIST = 56.0;
+    public static final double SUMMON_HEIGHT = 24.0;
+    // เก็บกระบี่: กระบี่พุ่งกลับขึ้นรอยแหวกบนฟ้า
+    public static final int DISMISS_OPEN = 6;
+    public static final int DISMISS_SPREAD = 18;
+    public static final int DISMISS_FLY = 16;
+    public static final int DISMISS_TOTAL = DISMISS_OPEN + DISMISS_SPREAD + DISMISS_FLY + 10;
+
     // ---- X ค่ายกลกระบี่โคจร
     /** กระบี่ 72 เล่มบินจากรัศมีหลังไหล่เข้าวงโคจร */
     public static final int ARRAY_FORM = 24;

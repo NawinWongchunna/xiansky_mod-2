@@ -33,6 +33,7 @@ public final class ModSounds {
     public static final SoundEvent SW_STORM = reg("sw_storm");
     public static final SoundEvent SW_CHARGE = reg("sw_charge");
     public static final SoundEvent SW_SLAM = reg("sw_slam");
+    public static final SoundEvent SW_RIFT = reg("sw_rift");
 
     private ModSounds() {}
 

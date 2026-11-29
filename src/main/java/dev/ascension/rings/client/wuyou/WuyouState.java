@@ -1,6 +1,7 @@
 package dev.ascension.rings.client.wuyou;
 
 import dev.ascension.rings.AscensionConfig;
+import dev.ascension.rings.ModSounds;
 import dev.ascension.rings.WuyouTimeline;
 import dev.ascension.rings.client.vfx.WuyouFx;
 import dev.ascension.rings.client.yinyang.YinYangState;
@@ -10,6 +11,7 @@ import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.GameOptions;
+import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -18,6 +20,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -97,11 +100,42 @@ public final class WuyouState {
 
     // ------------------------------------------------------------------ รับแพ็กเก็ต
 
-    public static void onMode(UUID id, boolean on) {
+    /** ฉากเรียก/เก็บกระบี่ผ่านรอยแหวกมิติบนฟ้า (เฉพาะฝั่ง client) */
+    public static final class Summon {
+        public UUID id;
+        public boolean on;
+        public int ticks = 0;
+        /** ศูนย์กลางรอยแหวกบนฟ้า (ไกลจากตัว ตามทิศที่มอง) + แกนความกว้างแนวนอน */
+        public Vec3d rift = Vec3d.ZERO, right = new Vec3d(1, 0, 0);
+    }
+
+    public static final Map<UUID, Summon> SUMMONS = new LinkedHashMap<>();
+
+    public static void onMode(UUID id, boolean on, boolean fx) {
         if (on) MODE.add(id);
         else {
             MODE.remove(id);
             RUNS.remove(id);
+        }
+        SUMMONS.remove(id);
+        if (!fx) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world == null) return;
+        PlayerEntity p = mc.world.getPlayerByUuid(id);
+        if (p == null) return;
+        Summon s = new Summon();
+        s.id = id;
+        s.on = on;
+        // รอยแหวกอยู่ไกลข้างหน้าตามทิศที่ผู้เล่นมอง และสูงขึ้นไป เพื่อให้เห็นว่ากระบี่มาจากไหน (ไม่ใช่เหนือหัว)
+        double yaw = Math.toRadians(p.getYaw());
+        Vec3d fwd = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw));
+        Vec3d side = new Vec3d(-fwd.z, 0, fwd.x);
+        s.right = side;
+        s.rift = p.getPos().add(0, 1.6, 0).add(fwd.multiply(WuyouTimeline.SUMMON_DIST))
+                .add(0, WuyouTimeline.SUMMON_HEIGHT, 0).add(side.multiply(9.0));
+        SUMMONS.put(id, s);
+        if (on) {
+            mc.world.playSound(s.rift.x, s.rift.y, s.rift.z, ModSounds.SW_RIFT, SoundCategory.PLAYERS, 14f, 1f, false);
         }
     }
 
@@ -117,6 +151,7 @@ public final class WuyouState {
         r.tgtAim = aim;
         r.hitPos = aim;
         RUNS.put(id, r);
+        SUMMONS.remove(id);
         MODE.add(id);
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player != null && mc.player.getUuid().equals(id)) {
@@ -169,6 +204,7 @@ public final class WuyouState {
     public static void clear() {
         RUNS.clear();
         MODE.clear();
+        SUMMONS.clear();
         java.util.Arrays.fill(CD_END, 0);
     }
 
@@ -320,7 +356,44 @@ public final class WuyouState {
         ClientPlayNetworking.send(Net.SW_CAST, out);
     }
 
-    /** กดปุ่มสกิลกระบี่ skill (0..5) */
+    // ------------------------------------------------------------------ เลือกสกิล (R / Z X C V B N) + ใช้สกิลด้วยคลิกซ้าย
+
+    /** สกิลที่เลือกอยู่ (0..5) — คลิกซ้ายเพื่อใช้ */
+    public static int selected = 0;
+    public static int selAt = -100;
+
+    /** ตอนอยู่ในโหมดกระบี่ คลิกซ้ายเป็นของสกิลเท่านั้น: vanilla ห้ามตี/ขุด/แกว่งมือ (ใช้ใน MinecraftClientMixin) */
+    public static boolean blocksAttack() {
+        return localMode() && !YinYangState.inRealm;
+    }
+
+    public static void select(MinecraftClient mc, int skill) {
+        if (mc.player == null || mc.currentScreen != null) return;
+        if (!localMode()) {
+            mc.player.sendMessage(Text.translatable("message.ascension_rings.sw_need"), true);
+            return;
+        }
+        selected = Math.floorMod(skill, WuyouTimeline.SKILLS);
+        selAt = clientTick;
+    }
+
+    public static void cycle(MinecraftClient mc, int dir) {
+        select(mc, selected + dir);
+    }
+
+    /**
+     * ดักคลิกซ้ายก่อนที่ vanilla จะเห็น (START tick): ทุกการคลิก = ใช้สกิลที่เลือก 1 ครั้ง
+     * (สกิลที่ต้องกดค้างอย่างฝนกระบี่ จะอ่านสถานะการกดค้างเองใน {@link #handleRainHold})
+     */
+    public static void pollAttack(MinecraftClient mc) {
+        if (mc.player == null || !blocksAttack()) return;
+        KeyBinding atk = mc.options.attackKey;
+        int n = 0;
+        while (atk.wasPressed()) n++;
+        if (n > 0 && mc.currentScreen == null && mc.mouse.isCursorLocked()) press(mc, selected);
+    }
+
+    /** ใช้สกิลกระบี่ skill (0..5) */
     public static void press(MinecraftClient mc, int skill) {
         if (mc.player == null || mc.currentScreen != null) return;
         if (!localMode()) {
@@ -328,6 +401,7 @@ public final class WuyouState {
             return;
         }
         if (YinYangState.inRealm) return;
+        selected = skill;
         float td = 1.0f;
         Vec3d aim = YinYangState.computeAim(mc, td);
         int ent = skill == WuyouTimeline.HEART ? pickTarget(mc, aim, td) : -1;
@@ -407,10 +481,11 @@ public final class WuyouState {
     public static void tick(MinecraftClient mc) {
         ClientWorld w = mc.world;
         if (w == null || mc.player == null) {
-            if (!RUNS.isEmpty() || !MODE.isEmpty()) clear();
+            if (!RUNS.isEmpty() || !MODE.isEmpty() || !SUMMONS.isEmpty()) clear();
             return;
         }
         clientTick++;
+        tickSummons(mc);
         handleRainHold(mc);
         if (RUNS.isEmpty()) return;
         AscensionConfig cfg = AscensionConfig.get();
@@ -450,7 +525,25 @@ public final class WuyouState {
         }
     }
 
-    /** กดค้างปุ่ม C = ฝนกระบี่ต่อเนื่อง: ส่งจุดเล็งใหม่ทุก 4 tick, ปล่อยปุ่ม = หยุด */
+    private static void tickSummons(MinecraftClient mc) {
+        if (SUMMONS.isEmpty()) return;
+        Iterator<Summon> it = SUMMONS.values().iterator();
+        while (it.hasNext()) {
+            Summon s = it.next();
+            s.ticks++;
+            if (s.on && s.ticks == WuyouTimeline.SUMMON_OPEN + 6 && mc.world != null) {
+                PlayerEntity p = mc.world.getPlayerByUuid(s.id);
+                if (p != null) {
+                    // กระบี่ชุดแรกมาถึงตัว: เสียงกระบี่ 72 เล่มชักออกจากฝัก
+                    mc.world.playSound(p.getX(), p.getY() + 1.2, p.getZ(), ModSounds.SW_SUMMON, SoundCategory.PLAYERS, 4f, 1f, false);
+                }
+            }
+            int total = s.on ? WuyouTimeline.SUMMON_TOTAL : WuyouTimeline.DISMISS_TOTAL;
+            if (s.ticks > total) it.remove();
+        }
+    }
+
+    /** กดคลิกซ้ายค้าง = ฝนกระบี่ต่อเนื่อง: ส่งจุดเล็งใหม่ทุก 4 tick, ปล่อยปุ่ม = หยุด */
     private static void handleRainHold(MinecraftClient mc) {
         Run r = local();
         boolean active = r != null && r.kind == WuyouTimeline.RAIN && r.endAt < 0 && r.releasedAt < 0;
@@ -458,7 +551,7 @@ public final class WuyouState {
             rainSent = false;
             return;
         }
-        boolean down = mc.currentScreen == null && dev.ascension.rings.client.AscensionClient.keyDown(WuyouTimeline.RAIN);
+        boolean down = mc.currentScreen == null && mc.options.attackKey.isPressed();
         if (down) {
             if (r.ticks % 4 == 0) {
                 Vec3d aim = YinYangState.computeAim(mc, 1.0f);

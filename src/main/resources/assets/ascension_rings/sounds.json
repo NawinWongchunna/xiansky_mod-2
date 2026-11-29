@@ -190,5 +190,13 @@
         "stream": false
       }
     ]
+  },
+  "sw_rift": {
+    "sounds": [
+      {
+        "name": "ascension_rings:sw_rift",
+        "stream": false
+      }
+    ]
   }
 }

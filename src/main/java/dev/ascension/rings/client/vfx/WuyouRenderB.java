@@ -417,4 +417,131 @@ final class WuyouRenderB {
             }
         }
     }
+
+    // ================================================================== L เรียก/เก็บกระบี่ผ่านรอยแหวกมิติสวรรค์
+
+    private static Vec3d summonPath(Vec3d p0, Vec3d p1, Vec3d right, int i, double e) {
+        Vec3d d = p1.subtract(p0);
+        Vec3d ctrl = p0.add(d.multiply(0.45)).add(0, 8.0 + 6.0 * WuyouTimeline.hash(i, 42), 0)
+                .add(right.multiply((WuyouTimeline.hash(i, 43) - 0.5) * 18.0));
+        Vec3d base = WuyouRenderer.bez(p0, ctrl, p1, WuyouTimeline.clamp01(e));
+        Vec3d dn = WuyouFx.norm(d);
+        Vec3d e1 = WuyouFx.norm(UP.crossProduct(dn));
+        Vec3d e2 = dn.crossProduct(e1);
+        double ee = WuyouTimeline.clamp01(e);
+        double amp = 2.6 * Math.sin(Math.PI * ee) * (1.0 - ee) * 1.6;
+        double phi = i * 0.5 + ee * 4.0 * Math.PI;
+        return base.add(e1.multiply(Math.cos(phi) * amp)).add(e2.multiply(Math.sin(phi) * amp));
+    }
+
+    static void drawSummon(WuyouState.Summon sm0, PlayerEntity p) {
+        final Mesh SOLID = WuyouRenderer.SOLID, GLOW = WuyouRenderer.GLOW;
+        final double T = WuyouRenderer.T;
+        final boolean on = sm0.on;
+        double t = sm0.ticks + WuyouRenderer.TD;
+        Vec3d feet = p.getLerpedPos(WuyouRenderer.TD);
+        double yaw = MathHelper.lerpAngleDegrees(WuyouRenderer.TD, p.prevBodyYaw, p.bodyYaw);
+        Vec3d right = sm0.right;
+        Vec3d rc = sm0.rift;
+
+        // ---- รอยแหวกมิติสวรรค์บนฟ้า (ทอง-ขาว) + รอยร้าวของฟ้า
+        double open;
+        if (on) open = sm(t / WuyouTimeline.SUMMON_OPEN) * (1.0 - sm((t - (WuyouTimeline.SUMMON_OPEN + WuyouTimeline.SUMMON_SPREAD + 2)) / 12.0));
+        else open = sm(t / WuyouTimeline.DISMISS_OPEN) * (1.0 - sm((t - (WuyouTimeline.DISMISS_OPEN + WuyouTimeline.DISMISS_SPREAD + WuyouTimeline.DISMISS_FLY)) / 10.0));
+        if (open > 0.01) {
+            NineStepModel.rift(GLOW, rc, right, UP, 14.0, open, T, 0.95f);
+            NineStepModel.halo(GLOW, rc, right, UP, 17.0 * open, T * 0.015, (float) open * 0.6f);
+            WuyouRenderer.flare(rc, 46.0 * open, T * 0.01, 0.5f * (float) open);
+            WuyouRenderer.flare(rc, 22.0 * open, -T * 0.02, 0.6f * (float) open);
+            // รอยร้าวของฟ้ารอบรอยแหวก
+            for (int k = 0; k < 8; k++) {
+                double ang = k * Math.PI / 4 + WuyouTimeline.hash(k, 51) * 0.5;
+                Vec3d out = WuyouFx.norm(right.multiply(Math.cos(ang) * 0.42).add(0, Math.sin(ang), 0));
+                Vec3d st = rc.add(right.multiply(Math.cos(ang) * 14.0 * 0.42 * open)).add(0, Math.sin(ang) * 14.0 * open, 0);
+                Vec3d[] pts = new Vec3d[6];
+                for (int j = 0; j < 6; j++) {
+                    double len = j * (2.4 + 3.0 * WuyouTimeline.hash(k, 52)) * open;
+                    double zig = (WuyouTimeline.hash(k, 60 + j) - 0.5) * 2.2 * open;
+                    pts[j] = st.add(out.multiply(len)).add(right.multiply(zig * Math.abs(out.y))).add(0, zig * Math.abs(out.x), 0);
+                }
+                GLOW.alpha = 0.85f * (float) open;
+                GLOW.ribbon(pts, WuyouRenderer.wideToCam(out, pts[2]), 0.28, 0.02, WuyouFx.GOLD, 1f);
+                GLOW.alpha = 1f;
+            }
+        }
+
+        // ---- กระบี่ 72 เล่ม
+        final int N = WuyouTimeline.SWORDS;
+        for (int i = 0; i < N; i++) {
+            Pose halo = WuyouFx.haloPose(i, feet, yaw, T);
+            Vec3d p1 = halo.mid();
+            Vec3d p0 = rc.add(right.multiply((WuyouTimeline.hash(i, 41) - 0.5) * 2.0 * 5.0)).add(0, (WuyouTimeline.hash(i, 44) - 0.5) * 2.0 * 10.0 * open, 0);
+            double dep, fly;
+            if (on) {
+                dep = WuyouTimeline.SUMMON_OPEN + i * (WuyouTimeline.SUMMON_SPREAD / (double) N);
+                fly = WuyouTimeline.SUMMON_FLY;
+            } else {
+                dep = WuyouTimeline.DISMISS_OPEN + i * (WuyouTimeline.DISMISS_SPREAD / (double) N);
+                fly = WuyouTimeline.DISMISS_FLY;
+            }
+            double lin = (t - dep) / fly;
+            if (on && lin <= 0) continue; // ยังอยู่ในมิติสวรรค์
+            if (!on && lin <= 0) {
+                WuyouFx.draw(SOLID, null, halo, T, 1, 1f);
+                continue;
+            }
+            if (on && lin >= 1.0) {
+                WuyouFx.draw(SOLID, null, halo, T, 1, 1f);
+                continue;
+            }
+            if (!on && lin >= 1.0) continue;
+
+            // ความเร็ว: ขาเข้า = พุ่งออกจากรอยแหวกเร็วแล้วชะลอ, ขาออก = ออกตัวช้าแล้วเร่งขึ้นฟ้า
+            double e = on ? 1.0 - Math.pow(1.0 - WuyouTimeline.clamp01(lin), 2.4) : Math.pow(WuyouTimeline.clamp01(lin), 2.2);
+            double pe = on ? e : 1.0 - e;
+            Vec3d pos = summonPath(p0, p1, right, i, pe);
+            Vec3d ahead = on ? summonPath(p0, p1, right, i, Math.min(1.0, pe + 0.03)) : summonPath(p0, p1, right, i, Math.max(0.0, pe - 0.03));
+            Vec3d dir = ahead.subtract(pos);
+            Vec3d a = dir.lengthSquared() < 1.0e-8 ? halo.a : dir.normalize();
+            double sBig = 2.2;
+            double s = on ? WuyouTimeline.lerp(sBig, halo.s, sm(e)) : WuyouTimeline.lerp(halo.s, sBig, sm(e));
+            Pose q = WuyouFx.flying(pos.subtract(a.multiply(WuyouSwordModel.LEN * s * 0.5)), a, s, i * 0.37);
+            // ใกล้ถึงหลังไหล่: ค่อย ๆ หมุนให้ตรงท่ารัศมี
+            if (on) q = WuyouFx.lerp(q, halo, sm((e - 0.82) / 0.18));
+            float al = on ? (float) Math.min(1.0, lin * 8.0) : (float) (1.0 - sm((lin - 0.85) / 0.15));
+            if (al < 0.01f) continue;
+            boolean hero = on && i == 0 && e < 0.97;
+            WuyouFx.draw(SOLID, hero ? GLOW : null, q, T, hero ? 2 : 1, al);
+
+            // รอยแสงยาวตามหลัง
+            final int n = 12;
+            Vec3d[] trail = new Vec3d[n];
+            for (int k = 0; k < n; k++) {
+                double lk = WuyouTimeline.clamp01(lin - k * 0.045);
+                double ek = on ? 1.0 - Math.pow(1.0 - lk, 2.4) : Math.pow(lk, 2.2);
+                trail[k] = summonPath(p0, p1, right, i, on ? ek : 1.0 - ek);
+            }
+            Vec3d wide = WuyouRenderer.wideToCam(a, pos);
+            double w = Math.max(0.18, 0.45 * s);
+            GLOW.alpha = 0.34f * al;
+            GLOW.ribbon(trail, wide, w, 0.0, WuyouFx.GOLD, 1f);
+            GLOW.alpha = 0.9f * al;
+            GLOW.ribbon(trail, wide, w * 0.28, 0.0, WuyouFx.WHITE, 1f);
+            GLOW.alpha = 1f;
+            if (hero) WuyouRenderer.flare(pos, 4.0, T * 0.05, 0.8f * al);
+        }
+
+        // ---- กระบี่ชุดแรก/ชุดสุดท้ายมาถึงตัว: วงกระแทกที่เท้า
+        if (on) {
+            double[] arr = {WuyouTimeline.SUMMON_OPEN + WuyouTimeline.SUMMON_FLY, WuyouTimeline.SUMMON_OPEN + WuyouTimeline.SUMMON_SPREAD + WuyouTimeline.SUMMON_FLY};
+            for (int j = 0; j < 2; j++) {
+                double age = t - arr[j];
+                if (age < 0 || age > 12) continue;
+                float al = (float) (1.0 - age / 12.0);
+                double rr = 1.0 + age * (j == 0 ? 0.4 : 0.7);
+                WuyouFx.flatRing(GLOW, feet.add(0, 0.08, 0), WuyouRenderer.FX, WuyouRenderer.FZ, rr * 0.9, rr, j == 0 ? WuyouFx.GOLD : WuyouFx.WHITE, al * 0.9f);
+                WuyouRenderer.flare(feet.add(0, 1.3, 0), 2.6 * al + 0.6, age * 0.2, al * (j == 0 ? 0.5f : 0.8f));
+            }
+        }
+    }
 }

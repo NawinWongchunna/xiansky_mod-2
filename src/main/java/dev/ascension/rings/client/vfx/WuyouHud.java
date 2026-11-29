@@ -8,7 +8,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 
-/** HUD วิชาคุมกระบี่: แถบสกิล Z X C V B N (พร้อมคูลดาวน์) + ชื่อสกิลกลางจอ + คำใบ้ + แฟลชตอนกระบี่ยักษ์ฟันลงพื้น */
+/** HUD วิชาคุมกระบี่: แถบสกิล (R เปลี่ยน / คลิกซ้ายใช้) (พร้อมคูลดาวน์) + ชื่อสกิลกลางจอ + คำใบ้ + แฟลชตอนกระบี่ยักษ์ฟันลงพื้น */
 public final class WuyouHud {
     private WuyouHud() {}
 
@@ -34,18 +34,26 @@ public final class WuyouHud {
         for (int i = 0; i < WuyouTimeline.SKILLS; i++) {
             int y = y0 + i * (rowH + gap);
             boolean on = active && run.kind == i;
+            boolean sel = i == WuyouState.selected;
             float cd = WuyouState.cooldownFrac(i, td);
             ctx.fill(x0, y, x0 + rowW, y + rowH, argb(0.62f, 0x14110A));
             if (cd > 0.001f) {
                 int ch = (int) (rowH * cd);
                 ctx.fill(x0, y + rowH - ch, x0 + rowW, y + rowH, argb(0.55f, 0x000000));
             }
-            int border = on ? 0xFFFFE7A0 : (cd > 0.001f ? 0x88705A30 : 0xCCC9A24A);
+            int border = on || sel ? 0xFFFFE7A0 : (cd > 0.001f ? 0x88705A30 : 0xCCC9A24A);
             ctx.fill(x0, y, x0 + rowW, y + 1, border);
             ctx.fill(x0, y + rowH - 1, x0 + rowW, y + rowH, border);
             ctx.fill(x0, y, x0 + 1, y + rowH, border);
             ctx.fill(x0 + rowW - 1, y, x0 + rowW, y + rowH, border);
             if (on) ctx.fill(x0 + 1, y + 1, x0 + rowW - 1, y + rowH - 1, argb(0.18f, 0xFFE9A8));
+            if (sel) {
+                // แถวที่เลือกอยู่ (คลิกซ้ายเพื่อใช้): แถบทองซ้าย + พื้นสว่าง + กะพริบตอนเพิ่งเลือก
+                float flash = Math.max(0f, 1f - (WuyouState.clientTick + td - WuyouState.selAt) / 8f);
+                ctx.fill(x0 + 1, y + 1, x0 + rowW - 1, y + rowH - 1, argb(0.16f + 0.30f * flash, 0xFFE9A8));
+                ctx.fill(x0 - 5, y, x0 - 2, y + rowH, 0xFFFFE7A0);
+                ctx.fill(x0 - 8, y + rowH / 2 - 1, x0 - 5, y + rowH / 2 + 1, 0xFFFFE7A0);
+            }
 
             String key = AscensionClient.SW_KEYS[i] == null ? "?" : AscensionClient.SW_KEYS[i].getBoundKeyLocalizedText().getString();
             ctx.fill(x0 + 2, y + 2, x0 + 18, y + rowH - 2, argb(0.85f, on ? 0xFFE9A8 : 0x3A2F14));
@@ -57,6 +65,9 @@ public final class WuyouHud {
                 ctx.drawTextWithShadow(mc.textRenderer, Text.literal(secs + "s"), x0 + rowW - 18, y + 6, 0xFFFFD27A);
             }
         }
+
+        ctx.drawCenteredTextWithShadow(mc.textRenderer, Text.translatable("hud.ascension_rings.sw_controls"),
+                x0 + rowW / 2, y0 + WuyouTimeline.SKILLS * (rowH + gap) + 1, 0xFFCDB98A);
 
         // ---- คำใบ้ของสกิลที่กำลังใช้
         if (active) {
@@ -70,16 +81,13 @@ public final class WuyouHud {
             }
         }
 
-        // ---- ชื่อสกิลกลางจอ
+        // ---- ชื่อสกิล: ตัวเล็ก จางเร็ว อยู่เหนือแถบสกิลด้านขวา ไม่บังจอ
         float since = WuyouState.clientTick + td - WuyouState.titleAt;
-        if (WuyouState.titleKind >= 0 && since >= 0 && since < 46) {
-            float a = (float) (WuyouTimeline.smoother(since / 6f) * (1.0 - WuyouTimeline.smoother((since - 28f) / 18f)));
-            if (a > 0.02f) {
-                ctx.getMatrices().push();
-                ctx.getMatrices().translate(w / 2f, h * 0.2f, 0f);
-                ctx.getMatrices().scale(2.2f, 2.2f, 1f);
-                ctx.drawCenteredTextWithShadow(mc.textRenderer, Text.translatable(WuyouState.titleKey(WuyouState.titleKind)), 0, 0, argb(a, 0xFFE9A8));
-                ctx.getMatrices().pop();
+        if (WuyouState.titleKind >= 0 && since >= 0 && since < 30) {
+            float a = (float) (WuyouTimeline.smoother(since / 4f) * (1.0 - WuyouTimeline.smoother((since - 14f) / 16f)));
+            if (a > 0.04f) {
+                ctx.drawTextWithShadow(mc.textRenderer, Text.translatable(WuyouState.titleKey(WuyouState.titleKind)),
+                        x0, y0 - 24, argb(a, 0xFFE9A8));
             }
         }
 

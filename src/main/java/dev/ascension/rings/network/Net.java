@@ -37,7 +37,9 @@ public final class Net {
     public static final Identifier NS_END = new Identifier(AscensionMod.MOD_ID, "ns_end");
 
     // ---- วิชาคุมกระบี่ (Wuyou) ----
-    /** S2C: uuid, boolean เปิด/ปิดโหมดถือกระบี่ (/summonsword) */
+    /** C2S: (ว่าง) กดปุ่ม L = เรียก/เก็บกระบี่ */
+    public static final Identifier SW_TOGGLE = new Identifier(AscensionMod.MOD_ID, "sw_toggle");
+    /** S2C: uuid, boolean เปิด/ปิดโหมดถือกระบี่ (/summonsword), boolean fx (true = เล่นฉากเรียก/เก็บกระบี่) */
     public static final Identifier SW_MODE = new Identifier(AscensionMod.MOD_ID, "sw_mode");
     /** C2S: byte skill, byte action (0 กด / 1 กดค้าง / 2 ปล่อย), boolean hasAim (+3 double), int entityId */
     public static final Identifier SW_CAST = new Identifier(AscensionMod.MOD_ID, "sw_cast");

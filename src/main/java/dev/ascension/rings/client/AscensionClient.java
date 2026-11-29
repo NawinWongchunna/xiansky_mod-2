@@ -47,6 +47,10 @@ public class AscensionClient implements ClientModInitializer {
      * ช่อง V (index 3) ใช้ปุ่มเดียวกับ Nine-Step: ถ้าอยู่ในโหมดถือกระบี่ (/summonsword) จะเป็นกระบี่ล็อกเป้าแทน
      */
     public static final KeyBinding[] SW_KEYS = new KeyBinding[WuyouTimeline.SKILLS];
+    /** R = เปลี่ยนสกิลกระบี่ที่เลือก (Shift+R ย้อนกลับ) — ใช้สกิลด้วยคลิกซ้าย */
+    public static KeyBinding SW_NEXT_KEY;
+    /** L = เรียก/เก็บกระบี่ไร้กังวล 72 เล่ม (กระบี่พุ่งแหวกมิติสวรรค์จากฟ้า) */
+    public static KeyBinding SW_SUMMON_KEY;
 
     /** กำลังกดปุ่มสกิลกระบี่ตัวที่ skill อยู่หรือไม่ (ใช้กับฝนกระบี่ที่กดค้าง) */
     public static boolean keyDown(int skill) {
@@ -98,11 +102,14 @@ public class AscensionClient implements ClientModInitializer {
         SW_KEYS[WuyouTimeline.HEART] = NINESTEP_KEY;
         SW_KEYS[WuyouTimeline.BAGUA] = swKey("sw_bagua", GLFW.GLFW_KEY_B);
         SW_KEYS[WuyouTimeline.GIANT] = swKey("sw_giant", GLFW.GLFW_KEY_N);
+        SW_NEXT_KEY = swKey("sw_next", GLFW.GLFW_KEY_R);
+        SW_SUMMON_KEY = swKey("sw_summon", GLFW.GLFW_KEY_L);
 
         ClientPlayNetworking.registerGlobalReceiver(Net.SW_MODE, (client, handler, buf, sender) -> {
             UUID id = buf.readUuid();
             boolean on = buf.readBoolean();
-            client.execute(() -> WuyouState.onMode(id, on));
+            boolean fx = buf.readBoolean();
+            client.execute(() -> WuyouState.onMode(id, on, fx));
         });
         ClientPlayNetworking.registerGlobalReceiver(Net.SW_START, (client, handler, buf, sender) -> {
             UUID id = buf.readUuid();
@@ -130,6 +137,8 @@ public class AscensionClient implements ClientModInitializer {
         });
 
         ClientTickEvents.START_CLIENT_TICK.register(WuyouState::driveRide);
+        // คลิกซ้าย = ใช้สกิลกระบี่ที่เลือก (ดักก่อน vanilla ใน START tick จึงไม่ตี/ขุดเด็ดขาด)
+        ClientTickEvents.START_CLIENT_TICK.register(WuyouState::pollAttack);
 
         ClientPlayNetworking.registerGlobalReceiver(Net.NS_START, (client, handler, buf, sender) -> {
             UUID id = buf.readUuid();
@@ -224,17 +233,26 @@ public class AscensionClient implements ClientModInitializer {
                     ClientPlayNetworking.send(Net.YY_ACTIVATE, out);
                 }
             }
-            // วิชาคุมกระบี่: Z X C B N (ช่อง V อยู่ข้างล่างพร้อม Nine-Step)
+            // L = เรียก/เก็บกระบี่ (server ส่งฉากกลับมาเล่นให้ทุกคน)
+            while (SW_SUMMON_KEY.wasPressed()) {
+                if (client.player != null && client.currentScreen == null) {
+                    ClientPlayNetworking.send(Net.SW_TOGGLE, PacketByteBufs.create());
+                }
+            }
+            // วิชาคุมกระบี่: R = สลับสกิล (Shift+R ย้อน), Z X C B N = เลือกสกิลตรง ๆ, คลิกซ้าย = ใช้สกิลที่เลือก
+            while (SW_NEXT_KEY.wasPressed()) {
+                long win = client.getWindow().getHandle();
+                boolean back = InputUtil.isKeyPressed(win, GLFW.GLFW_KEY_LEFT_SHIFT) || InputUtil.isKeyPressed(win, GLFW.GLFW_KEY_RIGHT_SHIFT);
+                WuyouState.cycle(client, back ? -1 : 1);
+            }
             for (int i = 0; i < SW_KEYS.length; i++) {
                 if (i == WuyouTimeline.HEART) continue;
-                while (SW_KEYS[i].wasPressed()) {
-                    if (client.player != null && client.currentScreen == null) WuyouState.press(client, i);
-                }
+                while (SW_KEYS[i].wasPressed()) WuyouState.select(client, i);
             }
             while (NINESTEP_KEY.wasPressed()) {
                 if (WuyouState.localMode()) {
-                    // ถือกระบี่อยู่: V = กระบี่ล็อกเป้า (Nine-Step ใช้ไม่ได้)
-                    if (client.player != null && client.currentScreen == null) WuyouState.press(client, WuyouTimeline.HEART);
+                    // ถือกระบี่อยู่: V = เลือกกระบี่ล็อกเป้า (Nine-Step ใช้ไม่ได้)
+                    WuyouState.select(client, WuyouTimeline.HEART);
                     continue;
                 }
                 AscensionMod.LOGGER.info("Nine-Step key pressed (screen={})", client.currentScreen);
@@ -296,9 +314,9 @@ public class AscensionClient implements ClientModInitializer {
             changed = true;
             AscensionMod.LOGGER.info("Unbound Social Interactions from P so the Ascension key works");
         }
-        // วิชาคุมกระบี่: vanilla ผูก C / X ไว้กับ Save/Load Toolbar Activator -> ย้ายออกถ้ายังเป็นค่าเริ่มต้นอยู่
-        KeyBinding[] vanilla = {client.options.saveToolbarActivatorKey, client.options.loadToolbarActivatorKey};
-        KeyBinding[] ours = {SW_KEYS[WuyouTimeline.RAIN], SW_KEYS[WuyouTimeline.ARRAY]};
+        // วิชาคุมกระบี่: vanilla ผูก C / X / L ไว้กับ Save/Load Toolbar Activator และ Advancements -> ย้ายออกถ้ายังเป็นค่าเริ่มต้นอยู่
+        KeyBinding[] vanilla = {client.options.saveToolbarActivatorKey, client.options.loadToolbarActivatorKey, client.options.advancementsKey};
+        KeyBinding[] ours = {SW_KEYS[WuyouTimeline.RAIN], SW_KEYS[WuyouTimeline.ARRAY], SW_SUMMON_KEY};
         for (KeyBinding v : vanilla) {
             for (KeyBinding o : ours) {
                 if (v != o && v.getBoundKeyTranslationKey().equals(o.getBoundKeyTranslationKey())
