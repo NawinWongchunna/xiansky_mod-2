@@ -241,6 +241,14 @@ public final class AscensionRenderer {
     static final class Batch {
         private final BufferBuilder buf;
         private final Frame f;
+        private float tr = 1f, tg = 1f, tb = 1f;
+
+        /** ย้อมสีให้ quad ถัดไป (ภาพนุ่มเป็นสีขาว/ทองอยู่แล้ว ย้อมเป็นแดงได้) */
+        void tint(float r, float g, float b) {
+            tr = r;
+            tg = g;
+            tb = b;
+        }
 
         Batch(Identifier texture, boolean additive, Frame f) {
             this.f = f;
@@ -326,7 +334,7 @@ public final class AscensionRenderer {
         }
 
         private void vert(Vec3d p, float u, float v, float a) {
-            buf.vertex(f.m, (float) p.x, (float) p.y, (float) p.z).texture(u, v).color(1f, 1f, 1f, a).next();
+            buf.vertex(f.m, (float) p.x, (float) p.y, (float) p.z).texture(u, v).color(tr, tg, tb, a).next();
         }
 
         void end() {

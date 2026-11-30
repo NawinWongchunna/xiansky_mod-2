@@ -2,13 +2,13 @@ package dev.ascension.rings;
 
 /**
  * ค่าคงที่/เวลาของ "วิชาคุมกระบี่" (กระบี่ไร้กังวล 72 เล่ม) ที่ server และ client ใช้ร่วมกัน
- * ปุ่ม: Z ขี่กระบี่ | X ค่ายกลกระบี่ | C ฝนกระบี่ (กดค้าง) | V กระบี่ล็อกเป้า | B ค่ายปากั้ว | N กระบี่ยักษ์ | M กระบี่ไร้ขอบเขต (ดินแดนศูนย์สิ้น)
+ * ปุ่ม: Z ขี่กระบี่ | X ค่ายกลกระบี่ | C ฝนกระบี่ (กดค้าง) | V กระบี่ล็อกเป้า | B ค่ายปากั้ว | N กระบี่ยักษ์ | M กระบี่ไร้ขอบเขต (ดินแดนศูนย์สิ้น) | K กระบี่เบิกจักรพรรดิไค (ทะเลโลหิต)
  */
 public final class WuyouTimeline {
     public static final int SWORDS = 72;
 
-    public static final int RIDE = 0, ARRAY = 1, RAIN = 2, HEART = 3, BAGUA = 4, GIANT = 5, DOMAIN = 6;
-    public static final int SKILLS = 7;
+    public static final int RIDE = 0, ARRAY = 1, RAIN = 2, HEART = 3, BAGUA = 4, GIANT = 5, DOMAIN = 6, BLOOD = 7;
+    public static final int SKILLS = 8;
 
     // ---- เรียก/เก็บกระบี่ (ปุ่ม L หรือ /summonsword): รอยแหวกมิติสวรรค์ค่อย ๆ เปิดบนฟ้าไกล → กระบี่เล่มเดียวบินออกมาอยู่ในมือ
     /** รอยแหวกค่อย ๆ เปิด (รอยขีดบาง ๆ → รอยแยกเต็ม) */
@@ -160,6 +160,33 @@ public final class WuyouTimeline {
             else hi = mid;
         }
         return hi;
+    }
+
+    // ---- K กระบี่เบิกจักรพรรดิไค · ทะเลโลหิต (ฟ้าเลือด จันทร์โลหิต มงกุฎจักรพรรดิหลั่งน้ำตา ทะเลเลือดท่วม — ไม่ทำลายบล็อก)
+    /** เบิกกระบี่: ฟันแหวกฟ้า ฟ้าเริ่มแดง จันทร์โลหิตกับมงกุฎลอยลงมา */
+    public static final int BLOOD_OPEN = 50;
+    /** ทะเลโลหิตไหลท่วมออกจากตัวผู้ร่ายไปถึงรัศมีสุด */
+    public static final int BLOOD_FLOOD = 70;
+    /** ทะเลคงอยู่ (น้ำตาเลือดโปรยปราย สิ่งมีชีวิตในทะเลถูกดูดเลือด) */
+    public static final int BLOOD_HOLD = 220;
+    /** ทะเลลดระดับ ฟ้าคืนสี */
+    public static final int BLOOD_DRAIN = 60;
+
+    public static int bloodFloodEnd() {
+        return BLOOD_OPEN + BLOOD_FLOOD;
+    }
+
+    public static int bloodHoldEnd() {
+        return bloodFloodEnd() + BLOOD_HOLD;
+    }
+
+    public static int bloodEnd() {
+        return bloodHoldEnd() + BLOOD_DRAIN;
+    }
+
+    /** รัศมีทะเลโลหิต ณ เวลา t (server/client ตรงกัน) */
+    public static double bloodSea(double t, double R) {
+        return R * smoother((t - BLOOD_OPEN) / BLOOD_FLOOD);
     }
 
     // ---- event ids (SW_EVENT)

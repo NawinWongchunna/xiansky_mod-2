@@ -93,6 +93,12 @@ public final class AscensionConfig {
     public int wuyouDomainCooldownTicks = 600;
     /** โดเมนทำให้แผ่นดินแห้งตาย (หญ้า/ใบไม้/พืช) และสิ่งปลูกสร้างพังทลายจริง (ต้องเปิด destroyBlocks ด้วย) — ปิด = เป็นแค่เอฟเฟกต์+อดอยาก */
     public boolean wuyouDomainRuin = true;
+    /** K กระบี่เบิกจักรพรรดิไค (ทะเลโลหิต): รัศมีทะเล (บล็อก) / ดาเมจ "ถูกดูดเลือด" ต่อวินาที / คูลดาวน์ (tick) — ไม่ทำลายบล็อก */
+    public double wuyouBloodRadius = 64.0;
+    public float wuyouBloodDamage = 5.0f;
+    public int wuyouBloodCooldownTicks = 800;
+    /** ผู้ร่ายฟื้นเลือดเท่าไรของดาเมจที่ทะเลโลหิตทำได้ (0 = ไม่ดูดเลือดกลับ) */
+    public float wuyouBloodLifesteal = 0.6f;
     /** ชาวบ้านรอดจากความอดอยากของโดเมนไหม (false = โดนด้วยเหมือนสิ่งมีชีวิตอื่น) */
     public boolean wuyouDomainSpareVillagers = false;
 

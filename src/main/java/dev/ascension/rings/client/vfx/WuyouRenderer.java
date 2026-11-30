@@ -55,6 +55,22 @@ public final class WuyouRenderer {
         Vec3d p;
         double size, roll;
         float a;
+        float tr = 1f, tg = 1f, tb = 1f;
+    }
+
+    /** สีย้อมปัจจุบันของภาพแสง (sprite/flare ที่สร้างหลังจากเรียก tint จะถูกย้อมสีนี้) */
+    private static float tR = 1f, tG = 1f, tB = 1f;
+
+    static void tint(float r, float g, float b) {
+        tR = r;
+        tG = g;
+        tB = b;
+    }
+
+    static void untint() {
+        tR = 1f;
+        tG = 1f;
+        tB = 1f;
     }
 
     private static final List<Flare> FLARES = new ArrayList<>();
@@ -64,6 +80,7 @@ public final class WuyouRenderer {
         Identifier tex;
         Vec3d c, r, u;
         float a;
+        float tr = 1f, tg = 1f, tb = 1f;
     }
 
     private static final List<Sprite> SPRITES = new ArrayList<>();
@@ -94,6 +111,9 @@ public final class WuyouRenderer {
         f.size = size;
         f.roll = roll;
         f.a = Math.min(1f, a);
+        f.tr = tR;
+        f.tg = tG;
+        f.tb = tB;
         FLARES.add(f);
     }
 
@@ -106,6 +126,9 @@ public final class WuyouRenderer {
         s.r = right;
         s.u = up;
         s.a = Math.min(1f, a);
+        s.tr = tR;
+        s.tg = tG;
+        s.tb = tB;
         SPRITES.add(s);
     }
 
@@ -177,6 +200,7 @@ public final class WuyouRenderer {
         GLOW.alpha = 1f;
         FLARES.clear();
         SPRITES.clear();
+        untint();
 
         for (UUID id : WuyouState.MODE) {
             PlayerEntity p = world.getPlayerByUuid(id);
@@ -202,6 +226,7 @@ public final class WuyouRenderer {
                 case WuyouTimeline.BAGUA -> WuyouRenderB.drawBagua(r);
                 case WuyouTimeline.GIANT -> WuyouRenderB.drawGiant(r, p, world);
                 case WuyouTimeline.DOMAIN -> WuyouDomain.draw(r, p, world);
+                case WuyouTimeline.BLOOD -> WuyouBlood.draw(r, p, world);
                 default -> { }
             }
         }
@@ -211,7 +236,10 @@ public final class WuyouRenderer {
         MeshRender.draw(F, GLOW, MeshRender.NEUTRAL, 1f, true);
         if (!FLARES.isEmpty()) {
             AscensionRenderer.Batch g = new AscensionRenderer.Batch(FLARE, true, F);
-            for (Flare fl : FLARES) g.billboard(fl.p, fl.size, fl.roll, fl.a);
+            for (Flare fl : FLARES) {
+                g.tint(fl.tr, fl.tg, fl.tb);
+                g.billboard(fl.p, fl.size, fl.roll, fl.a);
+            }
             g.end();
         }
         if (!SPRITES.isEmpty()) {
@@ -220,7 +248,10 @@ public final class WuyouRenderer {
             for (Sprite sp : SPRITES) by.computeIfAbsent(sp.tex, k -> new ArrayList<>()).add(sp);
             for (Map.Entry<Identifier, List<Sprite>> en : by.entrySet()) {
                 AscensionRenderer.Batch g = new AscensionRenderer.Batch(en.getKey(), true, F);
-                for (Sprite sp : en.getValue()) g.quad(sp.c, sp.r, sp.u, sp.a);
+                for (Sprite sp : en.getValue()) {
+                    g.tint(sp.tr, sp.tg, sp.tb);
+                    g.quad(sp.c, sp.r, sp.u, sp.a);
+                }
                 g.end();
             }
         }
@@ -231,7 +262,7 @@ public final class WuyouRenderer {
 
     private static void drawHalo(UUID id, PlayerEntity p, WuyouState.Run run, float dt) {
         int kind = run == null ? -1 : run.kind;
-        boolean hidden = kind == WuyouTimeline.ARRAY || kind == WuyouTimeline.BAGUA || kind == WuyouTimeline.GIANT || kind == WuyouTimeline.DOMAIN;
+        boolean hidden = kind == WuyouTimeline.ARRAY || kind == WuyouTimeline.BAGUA || kind == WuyouTimeline.GIANT || kind == WuyouTimeline.DOMAIN || kind == WuyouTimeline.BLOOD;
         float a = HALO.getOrDefault(id, 0f);
         a = hidden ? 0f : Math.min(1f, a + dt * 3.0f);
         HALO.put(id, a);

@@ -2,6 +2,7 @@ package dev.ascension.rings.mixin;
 
 import dev.ascension.rings.client.ClientState;
 import dev.ascension.rings.client.sword.SwordState;
+import dev.ascension.rings.client.wuyou.WuyouState;
 import dev.ascension.rings.client.yinyang.YinYangState;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.Vec3d;
@@ -23,6 +24,10 @@ public abstract class ClientWorldMixin {
     @Unique
     private static final Vec3d REALM_CLOUD = new Vec3d(0.30, 0.30, 0.33);
     @Unique
+    private static final Vec3d BLOOD_SKY = new Vec3d(0.50, 0.015, 0.03);
+    @Unique
+    private static final Vec3d BLOOD_CLOUD = new Vec3d(0.62, 0.05, 0.06);
+    @Unique
     private static final Vec3d MONO_SKY = new Vec3d(0.62, 0.62, 0.64);
 
     @Inject(method = "getSkyColor", at = @At("RETURN"), cancellable = true)
@@ -34,10 +39,12 @@ public abstract class ClientWorldMixin {
             return;
         }
         float ky = YinYangState.skyTone(tickDelta);
-        if (k <= 0f && ks <= 0f && ky <= 0f) return;
+        float kb = WuyouState.bloodSky(tickDelta);
+        if (k <= 0f && ks <= 0f && ky <= 0f && kb <= 0f) return;
         Vec3d c = cir.getReturnValue().multiply(1.0 - k).add(ASCENSION_SKY.multiply(k));
         c = c.multiply(1.0 - ks).add(VOID_SKY.multiply(ks));
-        cir.setReturnValue(c.multiply(1.0 - ky).add(MONO_SKY.multiply(ky)));
+        c = c.multiply(1.0 - ky).add(MONO_SKY.multiply(ky));
+        cir.setReturnValue(c.multiply(1.0 - kb).add(BLOOD_SKY.multiply(kb)));
     }
 
     @Inject(method = "getCloudsColor", at = @At("RETURN"), cancellable = true)
@@ -49,9 +56,11 @@ public abstract class ClientWorldMixin {
             return;
         }
         float ky = YinYangState.skyTone(tickDelta);
-        if (k <= 0f && ks <= 0f && ky <= 0f) return;
+        float kb = WuyouState.bloodSky(tickDelta);
+        if (k <= 0f && ks <= 0f && ky <= 0f && kb <= 0f) return;
         Vec3d c = cir.getReturnValue().multiply(1.0 - k * 0.8).add(ASCENSION_SKY.multiply(k * 1.5));
         c = c.multiply(1.0 - ks * 0.9).add(VOID_SKY.multiply(ks * 1.2));
-        cir.setReturnValue(c.multiply(1.0 - ky * 0.9).add(MONO_SKY.multiply(ky * 0.8)));
+        c = c.multiply(1.0 - ky * 0.9).add(MONO_SKY.multiply(ky * 0.8));
+        cir.setReturnValue(c.multiply(1.0 - kb * 0.9).add(BLOOD_CLOUD.multiply(kb)));
     }
 }

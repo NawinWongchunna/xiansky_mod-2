@@ -18,6 +18,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.network.PacketByteBuf;
+import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.sound.SoundCategory;
@@ -25,6 +26,8 @@ import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
+
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -519,6 +522,7 @@ public final class WuyouState {
             case WuyouTimeline.GIANT -> WuyouTimeline.smoother(t / 10.0) * (1.0 - WuyouTimeline.smoother((t - WuyouTimeline.giantSwingStart()) / WuyouTimeline.GIANT_SWING));
             case WuyouTimeline.BAGUA -> 0.9 * WuyouTimeline.smoother(t / 6.0) * (1.0 - WuyouTimeline.smoother((t - 26) / 8.0));
             case WuyouTimeline.DOMAIN -> WuyouTimeline.smoother(t / 12.0) * (1.0 - WuyouTimeline.smoother((t - WuyouTimeline.DOMAIN_CHARGE + 6) / 8.0));
+            case WuyouTimeline.BLOOD -> WuyouTimeline.smoother(t / 12.0) * (1.0 - WuyouTimeline.smoother((t - WuyouTimeline.BLOOD_OPEN + 8) / 8.0));
             default -> 0.0;
         };
         return (float) v;
@@ -576,6 +580,10 @@ public final class WuyouState {
                 case WuyouTimeline.DOMAIN -> {
                     tickDomain(w, r, mc.player);
                     yield r.endAt >= 0 || r.ticks > WuyouTimeline.domainEnd() + 4;
+                }
+                case WuyouTimeline.BLOOD -> {
+                    tickBlood(w, r, mc.player);
+                    yield r.endAt >= 0 || r.ticks > WuyouTimeline.bloodEnd() + 4;
                 }
                 default -> true;
             };
@@ -885,6 +893,57 @@ public final class WuyouState {
             for (int k = 0; k < 12; k++) {
                 Vec3d fr = r.start.add(fwd.multiply(d - step * RNG.nextDouble()));
                 spark(w, ParticleTypes.END_ROD, fr.add(side.multiply(rnd() * hw * 2)), rnd() * 0.4, 0.4 + RNG.nextDouble() * 0.9, rnd() * 0.4);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ K ทะเลโลหิต
+
+    /** ความแดงของฟ้า/จอ 0..1 สำหรับผู้เล่นฝั่งนี้ (ตามเวลาของโดเมนทะเลโลหิตที่กำลังเปิด; ไกลจากศูนย์กลางมากจะจางลง) */
+    public static float bloodSky(float td) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null || RUNS.isEmpty()) return 0f;
+        double R = AscensionConfig.get().wuyouBloodRadius;
+        Vec3d me = mc.player.getLerpedPos(td);
+        float best = 0f;
+        for (Run r : RUNS.values()) {
+            if (r.kind != WuyouTimeline.BLOOD) continue;
+            double t = r.ticks + td;
+            double rise = WuyouTimeline.smoother((t - 6.0) / (WuyouTimeline.BLOOD_OPEN + 24.0));
+            double fall = 1.0 - WuyouTimeline.smoother((t - WuyouTimeline.bloodHoldEnd()) / WuyouTimeline.BLOOD_DRAIN);
+            double d = Math.hypot(me.x - r.start.x, me.z - r.start.z);
+            double near = WuyouTimeline.clamp01(1.0 - (d - (R + 40.0)) / 160.0);
+            best = Math.max(best, (float) (rise * fall * near));
+        }
+        return best;
+    }
+
+    /** ฝนเลือด/ละอองแดงรอบผู้เล่นที่อยู่ในเขตทะเล + ฟองแดงที่ขอบคลื่น (เบามือ — ภาพหลักเป็น renderer) */
+    private static void tickBlood(ClientWorld w, Run r, PlayerEntity me) {
+        double R = AscensionConfig.get().wuyouBloodRadius;
+        int t = r.ticks, open = WuyouTimeline.BLOOD_OPEN;
+        DustParticleEffect red = new DustParticleEffect(new Vector3f(0.62f, 0.0f, 0.03f), 1.5f);
+        if (t == open) {
+            for (int k = 0; k < 50; k++) {
+                spark(w, k % 2 == 0 ? red : ParticleTypes.CRIMSON_SPORE, r.start.add(rnd() * 3.0, 1.0 + RNG.nextDouble() * 2.5, rnd() * 3.0),
+                        rnd() * 1.1, 0.1 + RNG.nextDouble() * 0.6, rnd() * 1.1);
+            }
+        }
+        if (t <= open || t > WuyouTimeline.bloodHoldEnd() + 30 || me == null) return;
+        double d = Math.hypot(me.getX() - r.start.x, me.getZ() - r.start.z);
+        if (d <= R + 6.0) {
+            for (int k = 0; k < 7; k++) {
+                spark(w, k % 3 == 0 ? ParticleTypes.CRIMSON_SPORE : red,
+                        me.getPos().add(rnd() * 22.0, 3.0 + RNG.nextDouble() * 9.0, rnd() * 22.0), rnd() * 0.02, -0.28, rnd() * 0.02);
+            }
+        }
+        double rw = WuyouTimeline.bloodSea(t + 1.0, R);
+        if (t <= WuyouTimeline.bloodFloodEnd() && rw > 1.0) {
+            for (int k = 0; k < 10; k++) {
+                double a = RNG.nextDouble() * Math.PI * 2, dd = rw + (RNG.nextDouble() - 0.5) * 2.0;
+                double x = r.start.x + Math.cos(a) * dd, z = r.start.z + Math.sin(a) * dd;
+                if (me.squaredDistanceTo(x, me.getY(), z) > 80.0 * 80.0) continue;
+                spark(w, red, new Vec3d(x, r.start.y + 1.0, z), rnd() * 0.25, 0.1 + RNG.nextDouble() * 0.3, rnd() * 0.25);
             }
         }
     }

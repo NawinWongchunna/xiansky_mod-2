@@ -47,7 +47,7 @@ import java.util.UUID;
 
 /**
  * วิชาคุมกระบี่ (กระบี่ไร้กังวล 72 เล่ม) — พิมพ์ /summonsword ก่อน แล้วใช้ Z X C V B N
- *  Z ขี่กระบี่ | X ค่ายกลกระบี่โคจร 72 เล่ม | C ฝนกระบี่ (กดค้าง) | V กระบี่ล็อกเป้า | B ค่ายปากั้ว | N กระบี่ยักษ์ | M กระบี่ไร้ขอบเขต (โดเมน)
+ *  Z ขี่กระบี่ | X ค่ายกลกระบี่โคจร 72 เล่ม | C ฝนกระบี่ (กดค้าง) | V กระบี่ล็อกเป้า | B ค่ายปากั้ว | N กระบี่ยักษ์ | M กระบี่ไร้ขอบเขต (โดเมน) | K กระบี่เบิกจักรพรรดิไค (ทะเลโลหิต)
  * ตำแหน่ง/ท่าของกระบี่ทุกเล่มคำนวณฝั่ง client จากเวลา (WuyouTimeline) — server ดูแลแค่ดาเมจ ภูมิประเทศ เสียง และสถานะ
  */
 public final class WuyouServer {
@@ -219,6 +219,7 @@ public final class WuyouServer {
             case WuyouTimeline.BAGUA -> beginBagua(p, aim);
             case WuyouTimeline.GIANT -> beginGiant(p, aim);
             case WuyouTimeline.DOMAIN -> beginDomain(p);
+            case WuyouTimeline.BLOOD -> beginBlood(p);
             default -> { }
         }
     }
@@ -356,6 +357,7 @@ public final class WuyouServer {
                     case WuyouTimeline.BAGUA -> tickBagua(w, p, r);
                     case WuyouTimeline.GIANT -> tickGiant(w, p, r);
                     case WuyouTimeline.DOMAIN -> tickDomain(w, p, r);
+                    case WuyouTimeline.BLOOD -> tickBlood(w, p, r);
                     default -> { }
                 }
             }
@@ -858,6 +860,51 @@ public final class WuyouServer {
             Block cracked = CRACKED.get(s3.getBlock());
             if (cracked != null && RNG.nextInt(100) < 45) w.setBlockState(m, cracked.getDefaultState(), RUIN_FLAGS);
         }
+    }
+
+    // ------------------------------------------------------------------ K กระบี่เบิกจักรพรรดิไค · ทะเลโลหิต
+    //  ไม่ทำลายบล็อก: ทะเลเลือดเป็นภาพฝั่ง client — ฝั่ง server คือสนามดูดเลือด (ดาเมจ + หน่วง + ผู้ร่ายฟื้นเลือดตามดาเมจ)
+
+    private static void beginBlood(ServerPlayerEntity p) {
+        Run r = newRun(p, WuyouTimeline.BLOOD);
+        r.aim = r.start;
+        register(p, r);
+        sound(p.getServerWorld(), p.getPos().add(0, 1.2, 0), ModSounds.SW_CHARGE, 14f, 0.6f);
+    }
+
+    private static void tickBlood(ServerWorld w, ServerPlayerEntity p, Run r) {
+        AscensionConfig cfg = AscensionConfig.get();
+        int t = r.t;
+        double R = cfg.wuyouBloodRadius;
+        int open = WuyouTimeline.BLOOD_OPEN, floodEnd = WuyouTimeline.bloodFloodEnd(), holdEnd = WuyouTimeline.bloodHoldEnd();
+        if (t % 5 == 1) p.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 12, 3, false, false, false));
+        p.fallDistance = 0;
+        if (t == open) {
+            sound(w, r.start, ModSounds.SW_SLAM, 28f, 0.55f);
+            sound(w, r.start, ModSounds.SW_RIFT, 30f, 0.6f);
+        }
+        if (t == floodEnd) sound(w, r.start, ModSounds.SW_STORM, 22f, 0.5f);
+        if (t > open && t <= floodEnd && t % 4 == 0) {
+            double a = RNG.nextDouble() * Math.PI * 2, rr = WuyouTimeline.bloodSea(t, R);
+            sound(w, r.start.add(Math.cos(a) * rr, 0, Math.sin(a) * rr), ModSounds.SW_HIT, 9f, 0.35f + RNG.nextFloat() * 0.25f);
+        }
+        // ถูกดูดเลือด: ทุก 1 วินาที สิ่งมีชีวิตที่อยู่ในทะเล (ใกล้ผิวน้ำหรือต่ำกว่า) เสียเลือด + เดินหนืด; ผู้ร่ายฟื้นเลือดตามดาเมจ
+        if (t > open + 8 && t < holdEnd && t % 20 == 0) {
+            double rad = Math.max(2.0, WuyouTimeline.bloodSea(t, R));
+            Box box = new Box(r.start.x - rad, r.start.y - 64, r.start.z - rad, r.start.x + rad, r.start.y + 3.5, r.start.z + rad);
+            float healed = 0f;
+            for (LivingEntity e : w.getEntitiesByClass(LivingEntity.class, box, x -> valid(p, x))) {
+                double dx = e.getX() - r.start.x, dz = e.getZ() - r.start.z;
+                if (dx * dx + dz * dz > rad * rad) continue;
+                float before = e.getHealth();
+                e.damage(w.getDamageSources().indirectMagic(p, p), cfg.wuyouBloodDamage);
+                e.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 40, 2, false, false, true));
+                e.addStatusEffect(new StatusEffectInstance(StatusEffects.WEAKNESS, 40, 0, false, false, true));
+                healed += Math.max(0f, before - Math.max(0f, e.getHealth()));
+            }
+            if (healed > 0f && cfg.wuyouBloodLifesteal > 0f && p.isAlive()) p.heal(Math.min(8.0f, healed * cfg.wuyouBloodLifesteal));
+        }
+        if (t >= WuyouTimeline.bloodEnd()) finish(p, r, cfg.wuyouBloodCooldownTicks);
     }
 
     // ------------------------------------------------------------------ จบสกิล
