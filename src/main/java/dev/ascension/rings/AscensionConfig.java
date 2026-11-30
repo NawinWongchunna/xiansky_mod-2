@@ -87,6 +87,14 @@ public final class AscensionConfig {
     public double wuyouGiantDepth = 15.0;
     /** กระบี่ตีอัตโนมัติ/ฝน โดนผู้เล่นคนอื่นด้วยไหม */
     public boolean wuyouHitPlayers = false;
+    /** M กระบี่ไร้ขอบเขต (ดินแดนศูนย์สิ้น): รัศมีโดเมน (บล็อก) / ดาเมจ "อดอยาก" ต่อวินาทีต่อสิ่งมีชีวิตในเขต / คูลดาวน์ (tick) */
+    public double wuyouDomainRadius = 48.0;
+    public float wuyouDomainDamage = 3.0f;
+    public int wuyouDomainCooldownTicks = 600;
+    /** โดเมนทำให้แผ่นดินแห้งตาย (หญ้า/ใบไม้/พืช) และสิ่งปลูกสร้างพังทลายจริง (ต้องเปิด destroyBlocks ด้วย) — ปิด = เป็นแค่เอฟเฟกต์+อดอยาก */
+    public boolean wuyouDomainRuin = true;
+    /** ชาวบ้านรอดจากความอดอยากของโดเมนไหม (false = โดนด้วยเหมือนสิ่งมีชีวิตอื่น) */
+    public boolean wuyouDomainSpareVillagers = false;
 
     /** เวอร์ชันของ config (v2 = คูลดาวน์ทุกสกิล 5 วินาที) */
     public int configVersion = 0;

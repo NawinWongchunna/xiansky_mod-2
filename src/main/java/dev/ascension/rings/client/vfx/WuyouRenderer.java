@@ -201,6 +201,7 @@ public final class WuyouRenderer {
                 case WuyouTimeline.RAIN -> WuyouRenderB.drawRain(r, p, world);
                 case WuyouTimeline.BAGUA -> WuyouRenderB.drawBagua(r);
                 case WuyouTimeline.GIANT -> WuyouRenderB.drawGiant(r, p, world);
+                case WuyouTimeline.DOMAIN -> WuyouDomain.draw(r, p, world);
                 default -> { }
             }
         }
@@ -230,7 +231,7 @@ public final class WuyouRenderer {
 
     private static void drawHalo(UUID id, PlayerEntity p, WuyouState.Run run, float dt) {
         int kind = run == null ? -1 : run.kind;
-        boolean hidden = kind == WuyouTimeline.ARRAY || kind == WuyouTimeline.BAGUA || kind == WuyouTimeline.GIANT;
+        boolean hidden = kind == WuyouTimeline.ARRAY || kind == WuyouTimeline.BAGUA || kind == WuyouTimeline.GIANT || kind == WuyouTimeline.DOMAIN;
         float a = HALO.getOrDefault(id, 0f);
         a = hidden ? 0f : Math.min(1f, a + dt * 3.0f);
         HALO.put(id, a);

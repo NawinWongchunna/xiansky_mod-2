@@ -103,6 +103,7 @@ public class AscensionClient implements ClientModInitializer {
         SW_KEYS[WuyouTimeline.HEART] = NINESTEP_KEY;
         SW_KEYS[WuyouTimeline.BAGUA] = swKey("sw_bagua", GLFW.GLFW_KEY_B);
         SW_KEYS[WuyouTimeline.GIANT] = swKey("sw_giant", GLFW.GLFW_KEY_N);
+        SW_KEYS[WuyouTimeline.DOMAIN] = swKey("sw_domain", GLFW.GLFW_KEY_M);
         SW_NEXT_KEY = swKey("sw_next", GLFW.GLFW_KEY_R);
         SW_SUMMON_KEY = swKey("sw_summon", GLFW.GLFW_KEY_L);
         SW_STANCE_KEY = swKey("sw_stance", GLFW.GLFW_KEY_H);

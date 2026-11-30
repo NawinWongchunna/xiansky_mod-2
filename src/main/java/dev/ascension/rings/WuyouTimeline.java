@@ -2,13 +2,13 @@ package dev.ascension.rings;
 
 /**
  * ค่าคงที่/เวลาของ "วิชาคุมกระบี่" (กระบี่ไร้กังวล 72 เล่ม) ที่ server และ client ใช้ร่วมกัน
- * ปุ่ม: Z ขี่กระบี่ | X ค่ายกลกระบี่ | C ฝนกระบี่ (กดค้าง) | V กระบี่ล็อกเป้า | B ค่ายปากั้ว | N กระบี่ยักษ์
+ * ปุ่ม: Z ขี่กระบี่ | X ค่ายกลกระบี่ | C ฝนกระบี่ (กดค้าง) | V กระบี่ล็อกเป้า | B ค่ายปากั้ว | N กระบี่ยักษ์ | M กระบี่ไร้ขอบเขต (ดินแดนศูนย์สิ้น)
  */
 public final class WuyouTimeline {
     public static final int SWORDS = 72;
 
-    public static final int RIDE = 0, ARRAY = 1, RAIN = 2, HEART = 3, BAGUA = 4, GIANT = 5;
-    public static final int SKILLS = 6;
+    public static final int RIDE = 0, ARRAY = 1, RAIN = 2, HEART = 3, BAGUA = 4, GIANT = 5, DOMAIN = 6;
+    public static final int SKILLS = 7;
 
     // ---- เรียก/เก็บกระบี่ (ปุ่ม L หรือ /summonsword): รอยแหวกมิติสวรรค์ค่อย ๆ เปิดบนฟ้าไกล → กระบี่เล่มเดียวบินออกมาอยู่ในมือ
     /** รอยแหวกค่อย ๆ เปิด (รอยขีดบาง ๆ → รอยแยกเต็ม) */
@@ -118,6 +118,48 @@ public final class WuyouTimeline {
 
     public static int giantEnd() {
         return giantImpact() + GIANT_CARVE + GIANT_FADE;
+    }
+
+    // ---- M กระบี่ไร้ขอบเขต · ดินแดนศูนย์สิ้น (โดเมน: ผืนแผ่นดินแห้งตาย ทะเลกระบี่ สิ่งมีชีวิตอดอยาก บ้านเมืองพังทลาย)
+    /** กระบี่ 72 เล่มวนขึ้นฟ้า กระบี่เล่มเอกชูเหนือหัว (ฟ้าสลัวลง) */
+    public static final int DOMAIN_CHARGE = 44;
+    /** คลื่นโดเมนแผ่จากจุดที่กระบี่ปักออกไปถึงรัศมีสุด */
+    public static final int DOMAIN_EXPAND = 56;
+    /** โดเมนคงอยู่ (ทะเลกระบี่ตั้งเต็มพื้น อดอยาก บ้านเมืองทยอยพัง) */
+    public static final int DOMAIN_HOLD = 200;
+    /** สลายตัว (กระบี่จมดินและจางหาย) */
+    public static final int DOMAIN_FADE = 50;
+    /** จำนวนกระบี่ในทะเลกระบี่ (72 เล่มแรกคือฝูงที่บินออกจากวงวน) */
+    public static final int DOMAIN_BLADES = 400;
+
+    public static int domainWaveEnd() {
+        return DOMAIN_CHARGE + DOMAIN_EXPAND;
+    }
+
+    public static int domainHoldEnd() {
+        return domainWaveEnd() + DOMAIN_HOLD;
+    }
+
+    public static int domainEnd() {
+        return domainHoldEnd() + DOMAIN_FADE;
+    }
+
+    /** รัศมีคลื่นโดเมน ณ เวลา t (tick) ให้ server กับ client ตรงกัน: 0 ก่อนกระบี่ปัก → R เมื่อแผ่สุด */
+    public static double domainWave(double t, double R) {
+        return R * smoother((t - DOMAIN_CHARGE) / DOMAIN_EXPAND);
+    }
+
+    /** เวลา (tick) ที่คลื่นแผ่ถึงระยะ d จากศูนย์กลาง (ค้นหาแบบแบ่งครึ่ง) */
+    public static double domainWaveTime(double d, double R) {
+        if (d <= 0) return DOMAIN_CHARGE;
+        if (d >= R) return domainWaveEnd();
+        double lo = DOMAIN_CHARGE, hi = domainWaveEnd();
+        for (int i = 0; i < 24; i++) {
+            double mid = (lo + hi) * 0.5;
+            if (domainWave(mid, R) < d) lo = mid;
+            else hi = mid;
+        }
+        return hi;
     }
 
     // ---- event ids (SW_EVENT)

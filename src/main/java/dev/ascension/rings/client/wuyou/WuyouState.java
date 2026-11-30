@@ -84,6 +84,8 @@ public final class WuyouState {
         public final int[] hitAt = {-100, -100, -100, -100};
         // B
         public int stormAt = -1;
+        // M: ข้อมูลเลย์เอาต์ทะเลกระบี่ที่ renderer คำนวณครั้งเดียวต่อ run
+        public Object fx;
     }
 
     public static final Map<UUID, Run> RUNS = new LinkedHashMap<>();
@@ -516,6 +518,7 @@ public final class WuyouState {
             case WuyouTimeline.RAIN -> WuyouTimeline.smoother(t / 6.0) * (1.0 - WuyouTimeline.smoother((t - WuyouTimeline.RAIN_THROW - 2) / 8.0));
             case WuyouTimeline.GIANT -> WuyouTimeline.smoother(t / 10.0) * (1.0 - WuyouTimeline.smoother((t - WuyouTimeline.giantSwingStart()) / WuyouTimeline.GIANT_SWING));
             case WuyouTimeline.BAGUA -> 0.9 * WuyouTimeline.smoother(t / 6.0) * (1.0 - WuyouTimeline.smoother((t - 26) / 8.0));
+            case WuyouTimeline.DOMAIN -> WuyouTimeline.smoother(t / 12.0) * (1.0 - WuyouTimeline.smoother((t - WuyouTimeline.DOMAIN_CHARGE + 6) / 8.0));
             default -> 0.0;
         };
         return (float) v;
@@ -569,6 +572,10 @@ public final class WuyouState {
                 case WuyouTimeline.GIANT -> {
                     tickGiant(w, r);
                     yield r.endAt >= 0 || r.ticks > WuyouTimeline.giantEnd() + 4;
+                }
+                case WuyouTimeline.DOMAIN -> {
+                    tickDomain(w, r, mc.player);
+                    yield r.endAt >= 0 || r.ticks > WuyouTimeline.domainEnd() + 4;
                 }
                 default -> true;
             };
@@ -878,6 +885,67 @@ public final class WuyouState {
             for (int k = 0; k < 12; k++) {
                 Vec3d fr = r.start.add(fwd.multiply(d - step * RNG.nextDouble()));
                 spark(w, ParticleTypes.END_ROD, fr.add(side.multiply(rnd() * hw * 2)), rnd() * 0.4, 0.4 + RNG.nextDouble() * 0.9, rnd() * 0.4);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ M กระบี่ไร้ขอบเขต
+
+    /** ความมืดของโดเมน 0..1 สำหรับผู้เล่นฝั่งนี้ (อยู่ในรัศมีของโดเมนใด ๆ ที่กำลังเปิด) — ใช้ทำ HUD มืด/ขอบจอ */
+    public static float domainDark(float td) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null || RUNS.isEmpty()) return 0f;
+        double R = AscensionConfig.get().wuyouDomainRadius;
+        Vec3d me = mc.player.getLerpedPos(td);
+        float best = 0f;
+        for (Run r : RUNS.values()) {
+            if (r.kind != WuyouTimeline.DOMAIN) continue;
+            double t = r.ticks + td;
+            double fall = 1.0 - WuyouTimeline.smoother((t - WuyouTimeline.domainHoldEnd()) / WuyouTimeline.DOMAIN_FADE);
+            double rise = WuyouTimeline.smoother((t - WuyouTimeline.DOMAIN_CHARGE * 0.6) / 30.0);
+            double d = Math.hypot(me.x - r.start.x, me.z - r.start.z);
+            double inside = d <= R ? 1.0 : WuyouTimeline.clamp01(1.0 - (d - R) / 12.0);
+            // ในเขตที่คลื่นยังไม่ถึง: มืดแค่ตามเวลา; เขตที่คลื่นผ่านแล้ว: มืดเต็ม
+            double wave = WuyouTimeline.domainWave(t, R);
+            double reached = d <= wave ? 1.0 : 0.55;
+            best = Math.max(best, (float) (rise * fall * inside * reached));
+        }
+        return best;
+    }
+
+    /** ฝุ่นเถ้า/ควันบางตามคลื่นโดเมน และรอบตัวผู้เล่นที่อยู่ในเขต (เบามือ — ภาพหลักเป็น renderer) */
+    private static void tickDomain(ClientWorld w, Run r, PlayerEntity me) {
+        double R = AscensionConfig.get().wuyouDomainRadius;
+        int t = r.ticks;
+        int ch = WuyouTimeline.DOMAIN_CHARGE;
+        if (t == ch) {
+            for (int k = 0; k < 40; k++) {
+                spark(w, k % 2 == 0 ? ParticleTypes.END_ROD : ParticleTypes.CLOUD,
+                        r.start.add(r.dir.multiply(3.0)).add(rnd() * 1.5, 0.3 + RNG.nextDouble() * 1.2, rnd() * 1.5),
+                        rnd() * 0.9, 0.2 + RNG.nextDouble() * 0.7, rnd() * 0.9);
+            }
+        }
+        if (t <= ch || t > WuyouTimeline.domainHoldEnd() + 20) return;
+        // ฝุ่นที่หน้าคลื่น
+        double rw = WuyouTimeline.domainWave(t + 1.0, R);
+        if (t <= WuyouTimeline.domainWaveEnd() && rw > 1.0) {
+            for (int k = 0; k < 14; k++) {
+                double a = RNG.nextDouble() * Math.PI * 2;
+                double d = rw + (RNG.nextDouble() - 0.5) * 3.0;
+                double x = r.start.x + Math.cos(a) * d, z = r.start.z + Math.sin(a) * d;
+                if (me != null && me.squaredDistanceTo(x, me.getY(), z) > 90.0 * 90.0) continue;
+                double y = w.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(z));
+                spark(w, k % 3 == 0 ? ParticleTypes.LARGE_SMOKE : ParticleTypes.ASH, new Vec3d(x, y + 0.3, z), rnd() * 0.15, 0.05 + RNG.nextDouble() * 0.2, rnd() * 0.15);
+            }
+        }
+        // เถ้าลอยรอบผู้เล่นที่อยู่ในเขต (ตกลงมาเหมือนหิมะดำ)
+        if (me != null && t % 2 == 0) {
+            double d = Math.hypot(me.getX() - r.start.x, me.getZ() - r.start.z);
+            if (d <= R && d <= WuyouTimeline.domainWave(t, R) + 1.0) {
+                for (int k = 0; k < 6; k++) {
+                    spark(w, k % 2 == 0 ? ParticleTypes.ASH : ParticleTypes.WHITE_ASH,
+                            me.getPos().add(rnd() * 14.0, 2.0 + RNG.nextDouble() * 9.0, rnd() * 14.0), rnd() * 0.02, -0.05, rnd() * 0.02);
+                }
             }
         }
     }

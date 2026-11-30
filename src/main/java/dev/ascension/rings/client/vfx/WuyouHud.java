@@ -69,6 +69,15 @@ public final class WuyouHud {
         ctx.drawCenteredTextWithShadow(mc.textRenderer, Text.translatable("hud.ascension_rings.sw_controls"),
                 x0 + rowW / 2, y0 + WuyouTimeline.SKILLS * (rowH + gap) + 1, 0xFFCDB98A);
 
+        // ---- โดเมนกระบี่ไร้ขอบเขต: ฟ้ามืด/ขอบจอดำ (อยู่ในเขตโดเมนของใครก็ตาม)
+        float dark = WuyouState.domainDark(td);
+        if (dark > 0.01f) {
+            ctx.fill(0, 0, w, h, argb(0.22f * dark, 0x0A0704));
+            int e = Math.max(24, h / 4);
+            ctx.fillGradient(0, 0, w, e, argb(0.55f * dark, 0x000000), 0x00000000);
+            ctx.fillGradient(0, h - e, w, h, 0x00000000, argb(0.55f * dark, 0x000000));
+        }
+
         // ---- ท่ากระบี่ปัจจุบัน (กดปุ่มสลับท่า)
         WuyouState.Stance stance = WuyouState.stanceOf(mc.player.getUuid());
         String stKey = AscensionClient.SW_STANCE_KEY == null ? "H" : AscensionClient.SW_STANCE_KEY.getBoundKeyLocalizedText().getString();
@@ -83,6 +92,7 @@ public final class WuyouHud {
             else if (run.kind == WuyouTimeline.ARRAY && run.launchAt < 0) hint = "hud.ascension_rings.sw_hint_1";
             else if (run.kind == WuyouTimeline.RAIN && run.releasedAt < 0) hint = "hud.ascension_rings.sw_hint_2";
             else if (run.kind == WuyouTimeline.BAGUA && run.stormAt < 0 && run.ticks >= WuyouTimeline.BAGUA_READY) hint = "hud.ascension_rings.sw_hint_4";
+            else if (run.kind == WuyouTimeline.DOMAIN && run.ticks > WuyouTimeline.DOMAIN_CHARGE && run.ticks < WuyouTimeline.domainWaveEnd()) hint = "hud.ascension_rings.sw_hint_6";
             if (hint != null) {
                 ctx.drawCenteredTextWithShadow(mc.textRenderer, Text.translatable(hint), w / 2, h - 72, 0xFFFFE7A0);
             }
@@ -104,6 +114,9 @@ public final class WuyouHud {
             if (run.kind == WuyouTimeline.GIANT) {
                 float k = run.ticks + td - WuyouTimeline.giantImpact();
                 if (k >= 0 && k < 10) fl = 0.55f * (1f - k / 10f);
+            } else if (run.kind == WuyouTimeline.DOMAIN) {
+                float k = run.ticks + td - WuyouTimeline.DOMAIN_CHARGE;
+                if (k >= 0 && k < 12) fl = 0.65f * (1f - k / 12f);
             } else if (run.kind == WuyouTimeline.BAGUA && run.stormAt >= 0) {
                 float k = run.ticks + td - run.stormAt - WuyouTimeline.BAGUA_BLAST;
                 if (k >= 0 && k < 8) fl = 0.30f * (1f - k / 8f);

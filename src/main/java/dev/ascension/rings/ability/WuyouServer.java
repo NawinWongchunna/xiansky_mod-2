@@ -17,9 +17,11 @@ import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.passive.TameableEntity;
+import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.entity.player.PlayerAbilities;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.network.PacketByteBuf;
+import net.minecraft.registry.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -34,6 +36,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -44,7 +47,7 @@ import java.util.UUID;
 
 /**
  * วิชาคุมกระบี่ (กระบี่ไร้กังวล 72 เล่ม) — พิมพ์ /summonsword ก่อน แล้วใช้ Z X C V B N
- *  Z ขี่กระบี่ | X ค่ายกลกระบี่โคจร 72 เล่ม | C ฝนกระบี่ (กดค้าง) | V กระบี่ล็อกเป้า | B ค่ายปากั้ว | N กระบี่ยักษ์
+ *  Z ขี่กระบี่ | X ค่ายกลกระบี่โคจร 72 เล่ม | C ฝนกระบี่ (กดค้าง) | V กระบี่ล็อกเป้า | B ค่ายปากั้ว | N กระบี่ยักษ์ | M กระบี่ไร้ขอบเขต (โดเมน)
  * ตำแหน่ง/ท่าของกระบี่ทุกเล่มคำนวณฝั่ง client จากเวลา (WuyouTimeline) — server ดูแลแค่ดาเมจ ภูมิประเทศ เสียง และสถานะ
  */
 public final class WuyouServer {
@@ -215,6 +218,7 @@ public final class WuyouServer {
             case WuyouTimeline.HEART -> beginHeart(p, aim, entityId);
             case WuyouTimeline.BAGUA -> beginBagua(p, aim);
             case WuyouTimeline.GIANT -> beginGiant(p, aim);
+            case WuyouTimeline.DOMAIN -> beginDomain(p);
             default -> { }
         }
     }
@@ -351,6 +355,7 @@ public final class WuyouServer {
                     case WuyouTimeline.HEART -> tickHeart(w, p, r);
                     case WuyouTimeline.BAGUA -> tickBagua(w, p, r);
                     case WuyouTimeline.GIANT -> tickGiant(w, p, r);
+                    case WuyouTimeline.DOMAIN -> tickDomain(w, p, r);
                     default -> { }
                 }
             }
@@ -638,6 +643,220 @@ public final class WuyouServer {
             e.takeKnockback(1.8, -dir.x, -dir.z);
             e.addVelocity(side.x * Math.signum(l) * 0.6, 1.3, side.z * Math.signum(l) * 0.6);
             e.velocityModified = true;
+        }
+    }
+
+    // ---- M กระบี่ไร้ขอบเขต · ดินแดนศูนย์สิ้น (โดเมน)
+    //  ชูกระบี่ → ปักลงพื้น → คลื่นโดเมนแผ่ออก: หญ้า/ใบไม้/พืชแห้งตาย ต้นไม้หัก สิ่งปลูกสร้างทยอยพังทลาย
+    //  สิ่งมีชีวิตในเขตอดอยาก (ดาเมจต่อเนื่อง + Weakness/Slowness/Hunger) ผู้ร่ายได้ Resistance
+    //  (ตำแหน่งกระบี่/แสง/ทะเลกระบี่คำนวณฝั่ง client จากเวลาเดียวกัน — server ทำเฉพาะบล็อก ดาเมจ เสียง)
+
+    private static final int K_NONE = 0, K_LEAF = 1, K_PLANT = 2, K_GROUND = 3, K_STRUCT = 4, K_LOG = 5;
+    private static final Map<Block, Integer> RUIN_KIND = new HashMap<>();
+    private static final Map<Block, Block> CRACKED = new HashMap<>();
+    private static final Set<String> PLANT_NAMES = new HashSet<>(Arrays.asList(
+            "grass", "tall_grass", "fern", "large_fern", "dandelion", "poppy", "blue_orchid", "allium", "azure_bluet",
+            "oxeye_daisy", "cornflower", "lily_of_the_valley", "wither_rose", "sunflower", "lilac", "rose_bush", "peony",
+            "torchflower", "pink_petals", "wheat", "carrots", "potatoes", "beetroots", "sweet_berry_bush", "sugar_cane",
+            "bamboo", "bamboo_sapling", "cactus", "melon_stem", "pumpkin_stem", "attached_melon_stem", "attached_pumpkin_stem",
+            "vine", "glow_lichen", "moss_carpet", "snow", "hanging_roots", "spore_blossom", "small_dripleaf", "azalea",
+            "flowering_azalea", "cave_vines", "cave_vines_plant", "torchflower_crop", "red_mushroom", "brown_mushroom"));
+    private static final String[] STRUCT_KEYS = {
+            "planks", "stairs", "slab", "door", "fence", "wall", "brick", "glass", "wool", "carpet", "bed", "banner", "sign",
+            "lantern", "torch", "ladder", "bookshelf", "scaffolding", "hay_block", "terracotta", "concrete", "smooth_",
+            "polished_", "chiseled", "cut_", "cobblestone", "crafting_table", "composter", "cauldron", "anvil", "loom",
+            "grindstone", "stonecutter", "smithing_table", "fletching_table", "cartography_table", "iron_bars", "chain",
+            "rail", "bell", "flower_pot", "lectern", "lightning_rod", "candle", "sandstone"};
+
+    static {
+        CRACKED.put(Blocks.STONE_BRICKS, Blocks.CRACKED_STONE_BRICKS);
+        CRACKED.put(Blocks.DEEPSLATE_BRICKS, Blocks.CRACKED_DEEPSLATE_BRICKS);
+        CRACKED.put(Blocks.NETHER_BRICKS, Blocks.CRACKED_NETHER_BRICKS);
+        CRACKED.put(Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS);
+    }
+
+    private static int classify(String id) {
+        if (id.contains("bedrock")) return K_NONE;
+        if (id.equals("grass_block") || id.equals("mycelium") || id.equals("podzol") || id.equals("moss_block")
+                || id.equals("dirt_path") || id.equals("farmland") || id.equals("rooted_dirt")) return K_GROUND;
+        if (id.endsWith("_leaves")) return K_LEAF;
+        if (PLANT_NAMES.contains(id) || id.endsWith("_sapling") || id.endsWith("_tulip")) return K_PLANT;
+        if (id.endsWith("_log") || id.endsWith("_wood") || id.endsWith("_stem")) return K_LOG;
+        for (String k : STRUCT_KEYS) if (id.contains(k)) return K_STRUCT;
+        return K_NONE;
+    }
+
+    private static int ruinKind(BlockState st) {
+        Block b = st.getBlock();
+        Integer k = RUIN_KIND.get(b);
+        if (k == null) {
+            k = classify(Registries.BLOCK.getId(b).getPath());
+            RUIN_KIND.put(b, k);
+        }
+        return k;
+    }
+
+    private static void beginDomain(ServerPlayerEntity p) {
+        Run r = newRun(p, WuyouTimeline.DOMAIN);
+        r.aim = r.start;
+        register(p, r);
+        sound(p.getServerWorld(), p.getPos().add(0, 1.2, 0), ModSounds.SW_CHARGE, 14f, 0.8f);
+    }
+
+    private static void tickDomain(ServerWorld w, ServerPlayerEntity p, Run r) {
+        AscensionConfig cfg = AscensionConfig.get();
+        int t = r.t;
+        double R = cfg.wuyouDomainRadius;
+        int impact = WuyouTimeline.DOMAIN_CHARGE, waveEnd = WuyouTimeline.domainWaveEnd(), holdEnd = WuyouTimeline.domainHoldEnd();
+        if (t % 5 == 1) p.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 12, 3, false, false, false));
+        p.fallDistance = 0;
+        if (t == impact) {
+            sound(w, r.start, ModSounds.SW_SLAM, 30f, 0.7f);
+            sound(w, r.start, ModSounds.SW_SLAM, 16f, 0.5f);
+        }
+        if (t == waveEnd) sound(w, r.start, ModSounds.SW_STORM, 20f, 0.6f);
+        boolean ruin = cfg.destroyBlocks && cfg.wuyouDomainRuin;
+        if (t > impact && t <= waveEnd) {
+            double r0 = WuyouTimeline.domainWave(t - 1, R), r1 = WuyouTimeline.domainWave(t, R);
+            if (ruin && r1 > r0) ruinRing(w, r.start, r0, r1);
+            if (t % 3 == 0) {
+                double a = RNG.nextDouble() * Math.PI * 2;
+                sound(w, r.start.add(Math.cos(a) * r1, 0, Math.sin(a) * r1), ModSounds.SW_HIT, 10f, 0.4f + RNG.nextFloat() * 0.3f);
+            }
+        } else if (t > waveEnd && t < holdEnd) {
+            if (ruin) {
+                BlockPos.Mutable m = new BlockPos.Mutable();
+                for (int i = 0; i < 70; i++) {
+                    double a = RNG.nextDouble() * Math.PI * 2, rr = R * Math.sqrt(RNG.nextDouble());
+                    ruinColumn(w, (int) Math.floor(r.start.x + Math.cos(a) * rr), (int) Math.floor(r.start.z + Math.sin(a) * rr), 0.7, m);
+                }
+            }
+            if (t % 12 == 0) {
+                double a = RNG.nextDouble() * Math.PI * 2, rr = R * Math.sqrt(RNG.nextDouble());
+                sound(w, r.start.add(Math.cos(a) * rr, 0, Math.sin(a) * rr), ModSounds.SW_PLANT, 6f, 0.5f + RNG.nextFloat() * 0.3f);
+            }
+        }
+        // ความอดอยาก: ทุก 1 วินาที สิ่งมีชีวิตในเขตที่คลื่นแผ่ไปถึงแล้วอ่อนแรงและเสียพลังชีวิต
+        if (t > impact + 6 && t < holdEnd && t % 20 == 0) {
+            double rad = Math.max(2.0, WuyouTimeline.domainWave(t, R));
+            Box box = new Box(r.start.x - rad, r.start.y - 50, r.start.z - rad, r.start.x + rad, r.start.y + 80, r.start.z + rad);
+            for (LivingEntity e : w.getEntitiesByClass(LivingEntity.class, box, x -> valid(p, x))) {
+                double dx = e.getX() - r.start.x, dz = e.getZ() - r.start.z;
+                if (dx * dx + dz * dz > rad * rad) continue;
+                if (cfg.wuyouDomainSpareVillagers && e instanceof VillagerEntity) continue;
+                e.damage(w.getDamageSources().indirectMagic(p, p), cfg.wuyouDomainDamage);
+                e.addStatusEffect(new StatusEffectInstance(StatusEffects.WEAKNESS, 50, 1, false, true, true));
+                e.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 50, 1, false, false, true));
+                e.addStatusEffect(new StatusEffectInstance(StatusEffects.HUNGER, 50, 2, false, false, true));
+            }
+        }
+        if (t >= WuyouTimeline.domainEnd()) finish(p, r, cfg.wuyouDomainCooldownTicks);
+    }
+
+    /** คลื่นโดเมนผ่านวงแหวนรัศมี r0..r1: ทุกคอลัมน์ในวงถูก "ทำให้พัง" หนึ่งครั้ง */
+    private static void ruinRing(ServerWorld w, Vec3d c, double r0, double r1) {
+        int cx = (int) Math.floor(c.x), cz = (int) Math.floor(c.z);
+        int ir = (int) Math.ceil(r1) + 1;
+        double a2 = r0 * r0, b2 = r1 * r1;
+        BlockPos.Mutable m = new BlockPos.Mutable();
+        for (int dx = -ir; dx <= ir; dx++) {
+            for (int dz = -ir; dz <= ir; dz++) {
+                double d2 = dx * dx + dz * dz;
+                if (d2 < a2 || d2 >= b2) continue;
+                ruinColumn(w, cx + dx, cz + dz, 1.0, m);
+            }
+        }
+    }
+
+    private static final int RUIN_FLAGS = Block.NOTIFY_LISTENERS | Block.FORCE_STATE;
+
+    private static void setAir(ServerWorld w, BlockPos pos) {
+        w.setBlockState(pos, Blocks.AIR.getDefaultState(), RUIN_FLAGS);
+    }
+
+    /**
+     * ทำลายหนึ่งคอลัมน์ตามความรุนแรง sev (0..1): ใบไม้หาย พืชเหี่ยว (บางส่วนเป็นพุ่มไม้แห้ง) หญ้า→ดินแห้ง
+     * ลำต้นหักปลาย สิ่งปลูกสร้างพังจากยอดลงมาเป็นท่อน ๆ (เหลือเศษหิน/อิฐแตกร้าว) — ไม่แตะบล็อกที่มี BlockEntity
+     * (หีบ เตา ป้าย ฯลฯ) ไม่แตะ bedrock และไม่ดรอปไอเท็ม
+     */
+    private static void ruinColumn(ServerWorld w, int x, int z, double sev, BlockPos.Mutable m) {
+        if (!w.isChunkLoaded(x >> 4, z >> 4)) return;
+        final int bottom = w.getBottomY();
+        int y = w.getTopY(Heightmap.Type.WORLD_SURFACE, x, z) - 1;
+        boolean bush = false;
+        for (int guard = 0; guard < 48 && y > bottom + 1; guard++) {
+            m.set(x, y, z);
+            BlockState st = w.getBlockState(m);
+            if (st.isAir()) {
+                y--;
+                continue;
+            }
+            int k = ruinKind(st);
+            if (k == K_LEAF) {
+                setAir(w, m);
+                y--;
+                continue;
+            }
+            if (k == K_PLANT) {
+                if (RNG.nextInt(100) < 16) bush = true;
+                setAir(w, m);
+                y--;
+                continue;
+            }
+            if (k == K_LOG) {
+                // ลำต้นที่โผล่ขึ้นมา: ทยอยหักปลายทีละท่อน
+                if (!st.hasBlockEntity() && st.getHardness(w, m) >= 0 && RNG.nextDouble() < 0.4 * sev) setAir(w, m);
+                return;
+            }
+            if (k == K_GROUND) {
+                BlockState dead = (RNG.nextInt(100) < 70 ? Blocks.COARSE_DIRT : Blocks.DIRT).getDefaultState();
+                w.setBlockState(m, dead, RUIN_FLAGS);
+                if (bush) {
+                    m.set(x, y + 1, z);
+                    if (w.getBlockState(m).isAir()) w.setBlockState(m, Blocks.DEAD_BUSH.getDefaultState(), RUIN_FLAGS);
+                }
+                return;
+            }
+            if (k == K_STRUCT) {
+                collapseStack(w, x, z, y, sev, m);
+                return;
+            }
+            // ธรรมชาติอื่น ๆ: ทราย/ดินที่ว่างอยู่ใต้พืชที่เหี่ยวได้พุ่มไม้แห้งบ้าง ที่เหลือคงเดิม
+            if (bush && (st.isOf(Blocks.SAND) || st.isOf(Blocks.RED_SAND) || st.isOf(Blocks.DIRT) || st.isOf(Blocks.COARSE_DIRT))) {
+                m.set(x, y + 1, z);
+                if (w.getBlockState(m).isAir()) w.setBlockState(m, Blocks.DEAD_BUSH.getDefaultState(), RUIN_FLAGS);
+            }
+            return;
+        }
+    }
+
+    /** สิ่งปลูกสร้างบนยอดคอลัมน์ y: รื้อท่อนบนสุดลงมา 1..(1+4*sev) บล็อก แล้วทิ้งเศษซาก/ทำให้อิฐแตกร้าว */
+    private static void collapseStack(ServerWorld w, int x, int z, int y, double sev, BlockPos.Mutable m) {
+        final int bottom = w.getBottomY();
+        int maxRemove = 1 + RNG.nextInt(1 + (int) Math.round(sev * 4));
+        int removed = 0, lowest = y;
+        while (y > bottom + 1 && removed < maxRemove) {
+            m.set(x, y, z);
+            BlockState s2 = w.getBlockState(m);
+            if (s2.isAir()) break;
+            if (ruinKind(s2) != K_STRUCT || s2.hasBlockEntity() || s2.getHardness(w, m) < 0) break;
+            setAir(w, m);
+            lowest = y;
+            removed++;
+            y--;
+        }
+        if (removed > 0) {
+            m.set(x, lowest - 1, z);
+            boolean solidBelow = w.getBlockState(m).isSolidBlock(w, m);
+            if (solidBelow && RNG.nextInt(5) == 0) {
+                m.set(x, lowest, z);
+                w.setBlockState(m, (RNG.nextBoolean() ? Blocks.COBBLESTONE : Blocks.GRAVEL).getDefaultState(), RUIN_FLAGS);
+            }
+        } else {
+            m.set(x, y, z);
+            BlockState s3 = w.getBlockState(m);
+            Block cracked = CRACKED.get(s3.getBlock());
+            if (cracked != null && RNG.nextInt(100) < 45) w.setBlockState(m, cracked.getDefaultState(), RUIN_FLAGS);
         }
     }
 
