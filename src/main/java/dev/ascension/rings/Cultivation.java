@@ -30,6 +30,6 @@ public final class Cultivation {
 
     public static void set(Entity e, int realm) {
         if (realm >= YUAN_YING) e.addCommandTag(TAG_YUAN_YING);
-        else e.removeCommandTag(TAG_YUAN_YING);
+        else e.removeScoreboardTag(TAG_YUAN_YING);
     }
 }
