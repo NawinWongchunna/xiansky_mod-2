@@ -8,8 +8,10 @@
     "GameRendererMixin",
     "ClientWorldMixin",
     "KeyboardInputMixin",
+    "MinecraftClientMixin",
     "PlayerModelMixin",
-    "PlayerRendererMixin"
+    "PlayerRendererMixin",
+    "EntityLookMixin"
   ],
   "injectors": {
     "defaultRequire": 0
