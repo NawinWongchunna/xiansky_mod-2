@@ -11,7 +11,9 @@
     "MinecraftClientMixin",
     "PlayerModelMixin",
     "PlayerRendererMixin",
-    "EntityLookMixin"
+    "EntityLookMixin",
+    "WorldMixin",
+    "WorldRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 0

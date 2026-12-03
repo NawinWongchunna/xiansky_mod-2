@@ -55,10 +55,12 @@
   "message.ascension_rings.cu_reset": "Back to a mortal (press O to break through again)",
   "message.ascension_rings.cu_broken": "Meditation broken — not yet reached. Try again",
   "hud.ascension_rings.cu_hint": "Press %s to meditate and reach Nascent Soul before using any power",
-  "hud.ascension_rings.cu_skip": "Press %s again to skip",
-  "hud.ascension_rings.cu_sub_0": "Calm the mind, let everything go...",
-  "hud.ascension_rings.cu_sub_1": "Heaven and earth qi pours into the dantian",
-  "hud.ascension_rings.cu_sub_2": "The Nascent Soul opens its eyes",
-  "hud.ascension_rings.cu_sub_3": "The aura pierces the heavens; lightning fills the sky",
+  "hud.ascension_rings.cu_skip": "Press Shift+%s to skip",
+  "hud.ascension_rings.cu_sub_0": "Gathering the qi of nature into the body...",
+  "hud.ascension_rings.cu_sub_1": "The green and red orbs circle and merge",
+  "hud.ascension_rings.cu_sub_2": "The Nascent Soul is born — the nature aura bursts out",
+  "hud.ascension_rings.cu_sub_3": "Trees and grass drink the life force and grow to full",
+  "hud.ascension_rings.cu_advance": "Press %s again to break through",
+  "hud.ascension_rings.cu_sub_4": "The sword wave splits the heavens",
   "hud.ascension_rings.cu_title": "Nascent Soul Reached"
 }

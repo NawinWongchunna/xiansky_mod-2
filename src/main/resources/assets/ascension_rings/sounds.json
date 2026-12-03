@@ -182,5 +182,37 @@
         "stream": false
       }
     ]
+  },
+  "cu_orbs": {
+    "sounds": [
+      {
+        "name": "ascension_rings:cu_orbs",
+        "stream": false
+      }
+    ]
+  },
+  "cu_dive": {
+    "sounds": [
+      {
+        "name": "ascension_rings:cu_dive",
+        "stream": false
+      }
+    ]
+  },
+  "cu_growth": {
+    "sounds": [
+      {
+        "name": "ascension_rings:cu_growth",
+        "stream": false
+      }
+    ]
+  },
+  "cu_slash": {
+    "sounds": [
+      {
+        "name": "ascension_rings:cu_slash",
+        "stream": false
+      }
+    ]
   }
 }
