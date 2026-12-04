@@ -10,7 +10,7 @@
   "key.ascension_rings.sw_bagua": "Select sword skill 5: Bagua Sword Formation",
   "key.ascension_rings.sw_giant": "Select sword skill 6: Giant Sword",
   "key.ascension_rings.sw_domain": "Select sword skill 7: Boundless Sword - Domain of Total Nothingness",
-  "key.ascension_rings.sw_blood": "Select sword skill 8: Emperor Kai Unsheathed - Sea of Blood",
+  "key.ascension_rings.sw_blood": "Skill key 8 (K): Sea of Blood in L sword mode — otherwise summons the Hellfire Phoenix Divine War Sword",
   "message.ascension_rings.sw_on": "Wuyou Sword summoned: R = switch skill  |  Left Click = use",
   "message.ascension_rings.sw_off": "Swords sheathed",
   "message.ascension_rings.sw_need": "Press L (or type /summonsword) first to summon the 72 swords",
@@ -62,5 +62,8 @@
   "hud.ascension_rings.cu_sub_3": "Trees and grass drink the life force and grow to full",
   "hud.ascension_rings.cu_advance": "Press %s again to break through",
   "hud.ascension_rings.cu_sub_4": "The sword wave splits the heavens",
-  "hud.ascension_rings.cu_title": "Nascent Soul Reached"
+  "hud.ascension_rings.cu_title": "Nascent Soul Reached",
+  "message.ascension_rings.phx_title": "HELLFIRE PHOENIX DIVINE WAR SWORD",
+  "hud.ascension_rings.phx_hint_ready": "Press %s again to draw the sword and hurl it at your aim",
+  "hud.ascension_rings.phx_hint_planted": "Right-click the sword to take it back"
 }

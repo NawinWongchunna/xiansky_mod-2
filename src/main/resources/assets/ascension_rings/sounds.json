@@ -214,5 +214,61 @@
         "stream": false
       }
     ]
+  },
+  "phx_crack": {
+    "sounds": [
+      {
+        "name": "ascension_rings:phx_crack",
+        "stream": false
+      }
+    ]
+  },
+  "phx_rise": {
+    "sounds": [
+      {
+        "name": "ascension_rings:phx_rise",
+        "stream": false
+      }
+    ]
+  },
+  "phx_launch": {
+    "sounds": [
+      {
+        "name": "ascension_rings:phx_launch",
+        "stream": false
+      }
+    ]
+  },
+  "phx_plunge": {
+    "sounds": [
+      {
+        "name": "ascension_rings:phx_plunge",
+        "stream": false
+      }
+    ]
+  },
+  "phx_impact": {
+    "sounds": [
+      {
+        "name": "ascension_rings:phx_impact",
+        "stream": false
+      }
+    ]
+  },
+  "phx_burn": {
+    "sounds": [
+      {
+        "name": "ascension_rings:phx_burn",
+        "stream": false
+      }
+    ]
+  },
+  "phx_retrieve": {
+    "sounds": [
+      {
+        "name": "ascension_rings:phx_retrieve",
+        "stream": false
+      }
+    ]
   }
 }

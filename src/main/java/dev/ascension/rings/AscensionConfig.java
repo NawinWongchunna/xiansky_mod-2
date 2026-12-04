@@ -84,6 +84,30 @@ public final class AscensionConfig {
     /** ชาวบ้านรอดจากความอดอยากของโดเมนไหม (false = โดนด้วยเหมือนสิ่งมีชีวิตอื่น) */
     public boolean wuyouDomainSpareVillagers = false;
 
+    // ---- กระบี่เทพสงครามนรกเพลิงวิหค (กด K ตอนไม่ได้อยู่ในโหมดกระบี่ L) ----
+    /** คูลดาวน์หลังเก็บกระบี่ (tick) 100 = 5 วินาที */
+    public int phoenixCooldownTicks = 100;
+    /** ระยะเล็งหลุมไกลสุด / ระยะปักจากหลุมไกลสุด (บล็อก) */
+    public double phoenixRange = 48.0;
+    public double phoenixPlungeRange = 48.0;
+    /** ขุดหลุมจริง (ต้องเปิด destroyBlocks ด้วย) — ปิด = เป็นแค่ภาพ กระบี่โผล่ขึ้นจากพื้นเฉย ๆ */
+    public boolean phoenixCarve = true;
+    /** ก้นหลุมเป็นลาวาจริง (false = หินแมกมา) / ขอบหลุมมีหินแมกมากระจาย */
+    public boolean phoenixPitLava = true;
+    public boolean phoenixPitRim = true;
+    /** เก็บกระบี่แล้วคืนพื้นเดิม (false = หลุมและหลุมจากการปักอยู่ถาวร) */
+    public boolean phoenixRestoreGround = true;
+    /** ดาเมจตอนพื้นแยก / ตอนดิ่งกระแทก (ไฟ + ติดไฟ + ซัดปลิว) / รัศมีกระแทก */
+    public float phoenixSplitDamage = 8.0f;
+    public float phoenixImpactDamage = 40.0f;
+    public double phoenixImpactRadius = 10.0;
+    /** กระบี่ที่ปักค้างเผาสิ่งมีชีวิตที่เข้าใกล้ (ไม่รวมเจ้าของ) */
+    public boolean phoenixAura = true;
+    /** รอ K ครั้งที่สองได้นานสุด / ปักค้างได้นานสุด (tick) ก่อนสลายเอง / ระยะคลิกขวาเก็บไกลสุด (บล็อก) */
+    public int phoenixHoldTicks = 2400;
+    public int phoenixPlantedTicks = 6000;
+    public double phoenixRetrieveReach = 40.0;
+
     /** เวอร์ชันของ config (v3 = ถอดสกิล P/G/J ออก เหลือระบบหยวนอิง + วิชาคุมกระบี่) */
     public int configVersion = 0;
 

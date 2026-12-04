@@ -2,11 +2,13 @@ package dev.ascension.rings;
 
 import dev.ascension.rings.ability.CultivationServer;
 import dev.ascension.rings.ability.NineStepServer;
+import dev.ascension.rings.ability.PhoenixSwordServer;
 import dev.ascension.rings.ability.WuyouServer;
 import dev.ascension.rings.network.Net;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -57,17 +59,35 @@ public class AscensionMod implements ModInitializer {
                     server.execute(() -> WuyouServer.setStance(player, st));
                 });
 
+        // กระบี่เทพสงครามนรกเพลิงวิหค (K นอกโหมดกระบี่ L): K = เรียก/พุ่งปัก, คลิกขวาที่กระบี่ = เก็บ
+        ServerPlayNetworking.registerGlobalReceiver(Net.WS_PRESS,
+                (server, player, handler, buf, responseSender) -> {
+                    int sword = buf.readByte();
+                    Vec3d aim = buf.readBoolean() ? new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble()) : null;
+                    server.execute(() -> PhoenixSwordServer.press(player, sword, aim));
+                });
+        ServerPlayNetworking.registerGlobalReceiver(Net.WS_RETRIEVE,
+                (server, player, handler, buf, responseSender) -> {
+                    int sword = buf.readByte();
+                    server.execute(() -> PhoenixSwordServer.retrieve(player, sword));
+                });
+
         ServerTickEvents.END_SERVER_TICK.register(CultivationServer::tick);
         ServerTickEvents.END_SERVER_TICK.register(WuyouServer::tick);
         ServerTickEvents.END_SERVER_TICK.register(NineStepServer::tick);
+        ServerTickEvents.END_SERVER_TICK.register(PhoenixSwordServer::tick);
+        // ปิดเซิร์ฟเวอร์ตอนกระบี่ยังปักอยู่: คืนพื้นที่ขุดไว้ก่อน
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> PhoenixSwordServer.shutdown());
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             CultivationServer.abort(handler.player);
             NineStepServer.abort(handler.player);
             WuyouServer.abort(handler.player);
+            PhoenixSwordServer.abort(handler.player);
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             CultivationServer.onJoin(handler.player, server);
             WuyouServer.syncTo(handler.player);
+            PhoenixSwordServer.syncTo(handler.player);
         });
         // ตายแล้วเกิดใหม่: ขั้นการบำเพ็ญต้องติดตัวไปด้วย (แท็กอาจไม่ถูกคัดลอกในบางสภาพแวดล้อม) แล้วบอก client ใหม่
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {

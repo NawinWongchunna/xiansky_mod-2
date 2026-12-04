@@ -22,15 +22,37 @@ final class MeshRender {
     static final class Lit {
         final float ambient, rimK;
         final float[] rim;
+        /** true = แสงแบบ "นรกเพลิง": ฉากมืดอมแดง ไฟใต้พื้นส่องขึ้น แสงสะท้อนโลหะลดตามความเรืองแสง + tone mapping */
+        final boolean ember;
 
         Lit(float ambient, float rimK, float[] rim) {
+            this(ambient, rimK, rim, false);
+        }
+
+        Lit(float ambient, float rimK, float[] rim, boolean ember) {
             this.ambient = ambient;
             this.rimK = rimK;
             this.rim = rim;
+            this.ember = ember;
         }
     }
 
     static final Lit NEUTRAL = new Lit(0.55f, 0.35f, new float[]{0.8f, 0.85f, 1.0f});
+    /** กระบี่เทพสงครามนรกเพลิงวิหค: เหล็กดำ/ทองสะท้อนแสงไฟ */
+    static final Lit EMBER = new Lit(0.20f, 0.44f, new float[]{1.0f, 0.40f, 0.12f}, true);
+
+    private static final Vec3d K1 = new Vec3d(-0.45, 0.65, 0.62).normalize();
+    private static final Vec3d K2 = new Vec3d(0.70, 0.10, -0.70).normalize();
+    private static final Vec3d K3 = new Vec3d(0.30, -0.80, 0.50).normalize();
+    private static final Vec3d K4 = new Vec3d(0.60, 0.20, 0.80).normalize();
+    private static final Vec3d[] EP = {
+            new Vec3d(0.80, 0.18, 0.58).normalize(), new Vec3d(-0.78, 0.06, 0.62).normalize(), new Vec3d(0.00, 0.90, 0.43).normalize(),
+            new Vec3d(0.35, -0.55, 0.76).normalize(), new Vec3d(-0.35, -0.40, -0.84).normalize()};
+    private static final float[][] EC = {
+            {0.95f, 0.97f, 1.00f}, {1.00f, 0.80f, 0.60f}, {0.80f, 0.86f, 1.00f}, {1.00f, 0.45f, 0.12f}, {1.00f, 0.55f, 0.20f}};
+    private static final double[][] ER = {{0.90, 0.955, 1.55}, {0.86, 0.93, 1.05}, {0.80, 0.93, 0.80}, {0.80, 0.93, 0.90}, {0.78, 0.92, 0.85}};
+
+    private static final float[] ENV = new float[3];
 
     private MeshRender() {}
 
@@ -76,6 +98,45 @@ final class MeshRender {
         return new float[]{(float) r, (float) gc, (float) b};
     }
 
+    /** ฉากจำลองของกระบี่ไฟ: ฟ้าดำ ขอบฟ้าแดงเรือง พื้นเป็นแสงลาวา + แผ่นไฟ 5 ทิศ */
+    private static void envEmber(double rx, double ry, double rz, float[] out) {
+        double r = 0.020, g = 0.022, b = 0.036;
+        if (ry > 0) {
+            double u = Math.sqrt(ry);
+            r += u * 0.10;
+            g += u * 0.12;
+            b += u * 0.22;
+        } else {
+            double l = Math.sqrt(-ry);
+            l = l * Math.sqrt(l);
+            r += l * 0.855;
+            g += l * 0.342;
+            b += l * 0.072;
+        }
+        double hq = ry / 0.14;
+        double hor = 0.22 / (1.0 + hq * hq);
+        r += hor * 0.90;
+        g += hor * 0.36;
+        b += hor * 0.12;
+        for (int i = 0; i < EP.length; i++) {
+            Vec3d d = EP[i];
+            double k = sstep(ER[i][0], ER[i][1], rx * d.x + ry * d.y + rz * d.z) * ER[i][2];
+            if (k <= 0) continue;
+            r += k * EC[i][0];
+            g += k * EC[i][1];
+            b += k * EC[i][2];
+        }
+        out[0] = (float) r;
+        out[1] = (float) g;
+        out[2] = (float) b;
+    }
+
+    private static float aces(float x) {
+        x = Math.max(0f, x);
+        float v = (x * (2.51f * x + 0.03f)) / (x * (2.43f * x + 0.59f) + 0.14f);
+        return v < 0f ? 0f : Math.min(v, 1f);
+    }
+
     static void draw(AscensionRenderer.Frame f, Mesh m, Lit lit, float alphaMul, boolean additive) {
         draw(f, m, lit, alphaMul, additive, 0f);
     }
@@ -117,6 +178,35 @@ final class MeshRender {
             double rq = 1.0 - Math.min(1.0, Math.abs(facing));
             double rim = rq * rq * Math.sqrt(rq);
             float emis = (float) d[o + 9];
+            if (lit.ember) {
+                double n1 = Math.max(0.0, nx * K1.x + ny * K1.y + nz * K1.z), n2 = Math.max(0.0, nx * K2.x + ny * K2.y + nz * K2.z);
+                double n3 = Math.max(0.0, nx * K3.x + ny * K3.y + nz * K3.z), n4 = Math.max(0.0, nx * K4.x + ny * K4.y + nz * K4.z);
+                float dr = (float) (lit.ambient * 0.80 + n1 * 0.80 + n2 * 0.70 + n3 * 0.65 + n4 * 0.135);
+                float dg = (float) (lit.ambient * 0.85 + n1 * 0.736 + n2 * 0.28 + n3 * 0.2925 + n4 * 0.165);
+                float db = (float) (lit.ambient + n1 * 0.672 + n2 * 0.084 + n3 * 0.091 + n4 * 0.255);
+                float ecr = (float) d[o + 6], ecg = (float) d[o + 7], ecb = (float) d[o + 8];
+                float erk = (float) (rim * lit.rimK) * (1f - emis);
+                float er = ecr * (dr * (1f - emis) + emis * 1.15f) + erk * lit.rim[0];
+                float eg = ecg * (dg * (1f - emis) + emis * 1.15f) + erk * lit.rim[1];
+                float eb = ecb * (db * (1f - emis) + emis * 1.15f) + erk * lit.rim[2];
+                float espec = (float) d[o + 12];
+                if (espec > 0.01f) {
+                    double rx = 2 * facing * nx - tx, ry = 2 * facing * ny - ty, rz = 2 * facing * nz - tz;
+                    envEmber(rx, ry, rz, ENV);
+                    boolean gold = ecb < 0.6f;
+                    float tk = gold ? 1f : 0.35f;
+                    float tr = 1f + (ecr * 1.10f - 1f) * tk, tg = 1f + (ecg * 1.10f - 1f) * tk, tb = 1f + (ecb * 1.10f - 1f) * tk;
+                    double q = 1.0 - Math.min(1.0, Math.abs(facing));
+                    float fres = (float) (0.55 + 0.45 * q * q * q) * espec * (gold ? 1.15f : 1f) * (1f - 0.85f * emis);
+                    float dk = 1f - (gold ? 0.45f : 0.80f) * espec;
+                    er = ecr * dr * (1f - emis) * dk + ENV[0] * tr * fres + ecr * emis * 1.15f + erk * lit.rim[0];
+                    eg = ecg * dg * (1f - emis) * dk + ENV[1] * tg * fres + ecg * emis * 1.15f + erk * lit.rim[1];
+                    eb = ecb * db * (1f - emis) * dk + ENV[2] * tb * fres + ecb * emis * 1.15f + erk * lit.rim[2];
+                }
+                buf.vertex(f.m, (float) cx, (float) cy, (float) cz)
+                        .color(aces(er), aces(eg), aces(eb), (float) d[o + 10] * alphaMul).next();
+                continue;
+            }
             float sh = (float) (lit.ambient + 0.55 * nl);
             float k = sh * (1f - emis) + emis;
             float rk = (float) (rim * lit.rimK);

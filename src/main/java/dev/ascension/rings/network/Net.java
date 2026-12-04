@@ -41,5 +41,15 @@ public final class Net {
     /** S2C (ผู้ร่ายเท่านั้น): byte skill, int ticks คูลดาวน์ */
     public static final Identifier SW_CD = new Identifier(AscensionMod.MOD_ID, "sw_cd");
 
+    // ---- กระบี่เทพสงคราม (กระบี่ต่อเล่ม: เล่มแรก = นรกเพลิงวิหค ปุ่ม K นอกโหมดกระบี่ L) ----
+    /** C2S: byte sword, boolean hasAim (+3 double) — กดปุ่มสกิลของกระบี่ (ครั้งแรก = เรียก, ครั้งที่สอง = พุ่ง/ปัก) */
+    public static final Identifier WS_PRESS = new Identifier(AscensionMod.MOD_ID, "ws_press");
+    /** C2S: byte sword — คลิกขวาที่กระบี่เพื่อเก็บ */
+    public static final Identifier WS_RETRIEVE = new Identifier(AscensionMod.MOD_ID, "ws_retrieve");
+    /** S2C: uuid, byte sword, byte phase, int t (tick ที่ผ่านไปในเฟสนี้), site xyz, plant xyz, float cdx, float cdz, int param */
+    public static final Identifier WS_STATE = new Identifier(AscensionMod.MOD_ID, "ws_state");
+    /** S2C: uuid, byte sword */
+    public static final Identifier WS_END = new Identifier(AscensionMod.MOD_ID, "ws_end");
+
     private Net() {}
 }

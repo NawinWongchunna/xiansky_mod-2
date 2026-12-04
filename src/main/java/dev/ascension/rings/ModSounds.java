@@ -19,6 +19,15 @@ public final class ModSounds {
     public static final SoundEvent CU_GROWTH = reg("cu_growth");
     public static final SoundEvent CU_SLASH = reg("cu_slash");
 
+    // กระบี่เทพสงครามนรกเพลิงวิหค (สกิล K): พื้นแยก / ด้ามโผล่ / พุ่งฟ้า / ดิ่งลง / ปักพื้น / ไฟลุกค้าง (ลูป 8 วิ) / เก็บ
+    public static final SoundEvent PHX_CRACK = reg("phx_crack");
+    public static final SoundEvent PHX_RISE = reg("phx_rise");
+    public static final SoundEvent PHX_LAUNCH = reg("phx_launch");
+    public static final SoundEvent PHX_PLUNGE = reg("phx_plunge");
+    public static final SoundEvent PHX_IMPACT = reg("phx_impact");
+    public static final SoundEvent PHX_BURN = reg("phx_burn");
+    public static final SoundEvent PHX_RETRIEVE = reg("phx_retrieve");
+
     public static final SoundEvent NS_BELL = reg("ns_bell");
     public static final SoundEvent NS_RIFT = reg("ns_rift");
     public static final SoundEvent NS_CHOIR = reg("ns_choir");

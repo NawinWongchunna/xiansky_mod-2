@@ -1,13 +1,17 @@
 package dev.ascension.rings.client;
 
 import dev.ascension.rings.AscensionMod;
+import dev.ascension.rings.PhoenixTimeline;
 import dev.ascension.rings.WuyouTimeline;
 import dev.ascension.rings.client.cult.CultState;
 import dev.ascension.rings.client.nine.NineStepState;
+import dev.ascension.rings.client.phoenix.PhoenixState;
 import dev.ascension.rings.client.vfx.CultHud;
 import dev.ascension.rings.client.vfx.CultRenderer;
 import dev.ascension.rings.client.vfx.NineStepHud;
 import dev.ascension.rings.client.vfx.NineStepRenderer;
+import dev.ascension.rings.client.vfx.PhoenixHud;
+import dev.ascension.rings.client.vfx.PhoenixRenderer;
 import dev.ascension.rings.client.vfx.WuyouHud;
 import dev.ascension.rings.client.vfx.WuyouRenderer;
 import dev.ascension.rings.client.wuyou.WuyouState;
@@ -145,6 +149,23 @@ public class AscensionClient implements ClientModInitializer {
             client.execute(() -> WuyouState.onCooldown(skill, ticks));
         });
 
+        // ---- กระบี่เทพสงครามนรกเพลิงวิหค (K นอกโหมดกระบี่ L)
+        ClientPlayNetworking.registerGlobalReceiver(Net.WS_STATE, (client, handler, buf, sender) -> {
+            UUID id = buf.readUuid();
+            int sword = buf.readByte();
+            int phase = buf.readByte();
+            int elapsed = buf.readInt();
+            Vec3d site = readVec(buf), plant = readVec(buf);
+            float cdx = buf.readFloat(), cdz = buf.readFloat();
+            int param = buf.readInt();
+            client.execute(() -> PhoenixState.onState(id, sword, phase, elapsed, site, plant, cdx, cdz, param));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Net.WS_END, (client, handler, buf, sender) -> {
+            UUID id = buf.readUuid();
+            int sword = buf.readByte();
+            client.execute(() -> PhoenixState.onEnd(id, sword));
+        });
+
         ClientTickEvents.START_CLIENT_TICK.register(WuyouState::driveRide);
         // คลิกซ้าย = ใช้สกิลกระบี่ที่เลือก (ดักก่อน vanilla ใน START tick จึงไม่ตี/ขุดเด็ดขาด)
         ClientTickEvents.START_CLIENT_TICK.register(WuyouState::pollAttack);
@@ -199,7 +220,14 @@ public class AscensionClient implements ClientModInitializer {
             }
             for (int i = 0; i < SW_KEYS.length; i++) {
                 if (i == WuyouTimeline.HEART) continue;
-                while (SW_KEYS[i].wasPressed()) WuyouState.select(client, i);
+                while (SW_KEYS[i].wasPressed()) {
+                    // K นอกโหมดกระบี่ไร้กังวล (L) = กระบี่เทพสงครามนรกเพลิงวิหค (ทำงานแบบ V) — ในโหมด L ยังเป็นทะเลโลหิตเหมือนเดิม
+                    if (i == WuyouTimeline.BLOOD && !WuyouState.localMode()) {
+                        PhoenixState.press(client, PhoenixTimeline.SWORD_PHOENIX);
+                        continue;
+                    }
+                    WuyouState.select(client, i);
+                }
             }
             while (NINESTEP_KEY.wasPressed()) {
                 if (WuyouState.localMode()) {
@@ -225,18 +253,22 @@ public class AscensionClient implements ClientModInitializer {
             CultState.tick(client);
             NineStepState.tick(client);
             WuyouState.tick(client);
+            PhoenixState.tick(client);
         });
 
         WorldRenderEvents.AFTER_TRANSLUCENT.register(CultRenderer::render);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(NineStepRenderer::render);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(WuyouRenderer::render);
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(PhoenixRenderer::render);
         HudRenderCallback.EVENT.register(CultHud::render);
         HudRenderCallback.EVENT.register(NineStepHud::render);
         HudRenderCallback.EVENT.register(WuyouHud::render);
+        HudRenderCallback.EVENT.register(PhoenixHud::render);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             CultState.clear();
             NineStepState.clear();
             WuyouState.clear();
+            PhoenixState.clear();
         });
     }
 

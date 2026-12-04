@@ -10,7 +10,7 @@
   "key.ascension_rings.sw_bagua": "เลือกสกิลกระบี่ 5: ค่ายกลปากั้วกระบี่",
   "key.ascension_rings.sw_giant": "เลือกสกิลกระบี่ 6: กระบี่ยักษ์",
   "key.ascension_rings.sw_domain": "เลือกสกิลกระบี่ 7: กระบี่ไร้ขอบเขต ดินแดนศูนย์สิ้น",
-  "key.ascension_rings.sw_blood": "เลือกสกิลกระบี่ 8: กระบี่เบิกจักรพรรดิไค ทะเลโลหิต",
+  "key.ascension_rings.sw_blood": "ปุ่มสกิล 8 (K): ทะเลโลหิตเมื่ออยู่ในโหมดกระบี่ L — นอกโหมดนั้นเรียกกระบี่เทพสงครามนรกเพลิงวิหค",
   "message.ascension_rings.sw_on": "เรียกกระบี่ไร้กังวล 72 เล่มแล้ว  |  R = เปลี่ยนสกิล  |  คลิกซ้าย = ใช้",
   "message.ascension_rings.sw_off": "เก็บกระบี่แล้ว",
   "message.ascension_rings.sw_need": "กด L (หรือพิมพ์ /summonsword) เพื่อเรียกกระบี่ 72 เล่มก่อน",
@@ -62,5 +62,8 @@
   "hud.ascension_rings.cu_sub_3": "ต้นไม้ใบหญ้าได้รับพลังชีวิต เติบโตเต็มที่",
   "hud.ascension_rings.cu_advance": "กด %s อีกครั้งเพื่อทะลวงขั้น",
   "hud.ascension_rings.cu_sub_4": "คลื่นกระบี่แหวกฟ้า",
-  "hud.ascension_rings.cu_title": "บรรลุขั้นหยวนอิง"
+  "hud.ascension_rings.cu_title": "บรรลุขั้นหยวนอิง",
+  "message.ascension_rings.phx_title": "กระบี่เทพสงครามนรกเพลิงวิหค",
+  "hud.ascension_rings.phx_hint_ready": "กด %s อีกครั้งเพื่อชักกระบี่พุ่งไปปักตรงจุดที่เล็ง",
+  "hud.ascension_rings.phx_hint_planted": "คลิกขวาที่กระบี่เพื่อเก็บกลับ"
 }
