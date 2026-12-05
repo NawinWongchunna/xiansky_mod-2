@@ -27,6 +27,9 @@ public final class ModSounds {
     public static final SoundEvent PHX_IMPACT = reg("phx_impact");
     public static final SoundEvent PHX_BURN = reg("phx_burn");
     public static final SoundEvent PHX_RETRIEVE = reg("phx_retrieve");
+    public static final SoundEvent PHX_DRAW = reg("phx_draw");
+    public static final SoundEvent PHX_CHARGE = reg("phx_charge");
+    public static final SoundEvent PHX_STRIKE = reg("phx_strike");
 
     public static final SoundEvent NS_BELL = reg("ns_bell");
     public static final SoundEvent NS_RIFT = reg("ns_rift");

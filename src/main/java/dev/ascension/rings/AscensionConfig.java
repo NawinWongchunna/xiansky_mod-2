@@ -107,6 +107,12 @@ public final class AscensionConfig {
     public int phoenixHoldTicks = 2400;
     public int phoenixPlantedTicks = 6000;
     public double phoenixRetrieveReach = 40.0;
+    /** สกิลนกเพลิงพุ่งชน (กระบี่ในมือ): คูลดาวน์ (tick) / ระยะบินไกลสุด / ดาเมจตอนนกบินผ่าน / ดาเมจระเบิด / รัศมีระเบิด */
+    public int phoenixStrikeCooldownTicks = 100;
+    public double phoenixStrikeRange = 56.0;
+    public float phoenixStrikePathDamage = 12.0f;
+    public float phoenixStrikeDamage = 32.0f;
+    public double phoenixStrikeRadius = 8.0;
 
     /** เวอร์ชันของ config (v3 = ถอดสกิล P/G/J ออก เหลือระบบหยวนอิง + วิชาคุมกระบี่) */
     public int configVersion = 0;

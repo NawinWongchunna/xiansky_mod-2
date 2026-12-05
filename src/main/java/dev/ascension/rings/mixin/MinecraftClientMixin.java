@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * ตอนอยู่ในโหมดกระบี่ (/summonsword) คลิกซ้ายเป็นของสกิลกระบี่เท่านั้น
  * -> ห้าม vanilla ตีมอน/ขุดบล็อก/แกว่งมือ (ทั้งตอนคลิกครั้งเดียวและตอนกดค้าง)
+ * ตอนถือกระบี่เทพสงครามในมือ (โหมดกระบี่ในมือ) คลิกซ้ายก็เป็นของสกิลเช่นกัน
  * ตอนนั่งสมาธิบรรลุหยวนอิง ห้ามตี/ขุด/วางบล็อก/ใช้ของด้วย
  * คลิกขวาที่กระบี่เทพสงครามนรกเพลิงวิหค (ปักอยู่/รออยู่) = เก็บกระบี่
  */
@@ -25,12 +26,12 @@ public abstract class MinecraftClientMixin {
 
     @Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
     private void ascension$noAttack(CallbackInfoReturnable<Boolean> cir) {
-        if (WuyouState.blocksAttack() || CultState.isLocalActive()) cir.setReturnValue(false);
+        if (WuyouState.blocksAttack() || PhoenixState.blocksAttack() || CultState.isLocalActive()) cir.setReturnValue(false);
     }
 
     @Inject(method = "handleBlockBreaking", at = @At("HEAD"), cancellable = true)
     private void ascension$noBreak(boolean breaking, CallbackInfo ci) {
-        if (WuyouState.blocksAttack() || CultState.isLocalActive()) {
+        if (WuyouState.blocksAttack() || PhoenixState.blocksAttack() || CultState.isLocalActive()) {
             if (this.interactionManager != null) this.interactionManager.cancelBlockBreaking();
             ci.cancel();
         }

@@ -47,6 +47,8 @@ public class AscensionClient implements ClientModInitializer {
     /** L = เรียก/เก็บกระบี่ไร้กังวล 72 เล่ม (กระบี่พุ่งแหวกมิติสวรรค์จากฟ้า) — ต้องบรรลุหยวนอิงก่อน */
     public static KeyBinding SW_SUMMON_KEY;
     public static KeyBinding SW_STANCE_KEY;
+    /** G = ชักกระบี่เทพสงครามนรกเพลิงวิหคเข้ามือ / เก็บเข้าตัว (โหมดกระบี่ในมือ: เลือกสกิลด้วยปุ่มแถว Z X C … แล้วคลิกซ้ายร่าย) */
+    public static KeyBinding SW_PHOENIX_KEY;
 
     /** กำลังกดปุ่มสกิลกระบี่ตัวที่ skill อยู่หรือไม่ (ใช้กับฝนกระบี่ที่กดค้าง) */
     public static boolean keyDown(int skill) {
@@ -82,6 +84,7 @@ public class AscensionClient implements ClientModInitializer {
         SW_NEXT_KEY = swKey("sw_next", GLFW.GLFW_KEY_R);
         SW_SUMMON_KEY = swKey("sw_summon", GLFW.GLFW_KEY_L);
         SW_STANCE_KEY = swKey("sw_stance", GLFW.GLFW_KEY_H);
+        SW_PHOENIX_KEY = swKey("sw_phoenix", GLFW.GLFW_KEY_G);
 
         // ---- ระบบบำเพ็ญ: คัทซีนบรรลุหยวนอิง + ขั้นของตัวเอง
         ClientPlayNetworking.registerGlobalReceiver(Net.CU_START, (client, handler, buf, sender) -> {
@@ -169,6 +172,8 @@ public class AscensionClient implements ClientModInitializer {
         ClientTickEvents.START_CLIENT_TICK.register(WuyouState::driveRide);
         // คลิกซ้าย = ใช้สกิลกระบี่ที่เลือก (ดักก่อน vanilla ใน START tick จึงไม่ตี/ขุดเด็ดขาด)
         ClientTickEvents.START_CLIENT_TICK.register(WuyouState::pollAttack);
+        // กระบี่เทพสงครามในมือ: คลิกซ้ายร่ายสกิลที่เลือก
+        ClientTickEvents.START_CLIENT_TICK.register(PhoenixState::pollAttack);
 
         // ---- เก้าก้าวย่างอากาศ
         ClientPlayNetworking.registerGlobalReceiver(Net.NS_START, (client, handler, buf, sender) -> {
@@ -206,6 +211,10 @@ public class AscensionClient implements ClientModInitializer {
                     ClientPlayNetworking.send(Net.SW_TOGGLE, PacketByteBufs.create());
                 }
             }
+            // G = ชักกระบี่เทพสงคราม (นรกเพลิงวิหค) เข้ามือ / เก็บเข้าตัว
+            while (SW_PHOENIX_KEY.wasPressed()) {
+                if (!WuyouState.localMode()) PhoenixState.toggle(client);
+            }
             // วิชาคุมกระบี่: R = สลับสกิล (Shift+R ย้อน), Z X C B N M K = เลือกสกิลตรง ๆ, คลิกซ้าย = ใช้สกิลที่เลือก
             while (SW_NEXT_KEY.wasPressed()) {
                 long win = client.getWindow().getHandle();
@@ -224,6 +233,11 @@ public class AscensionClient implements ClientModInitializer {
                     // K นอกโหมดกระบี่ไร้กังวล (L) = กระบี่เทพสงครามนรกเพลิงวิหค (ทำงานแบบ V) — ในโหมด L ยังเป็นทะเลโลหิตเหมือนเดิม
                     if (i == WuyouTimeline.BLOOD && !WuyouState.localMode()) {
                         PhoenixState.press(client, PhoenixTimeline.SWORD_PHOENIX);
+                        continue;
+                    }
+                    // ถือกระบี่เทพสงครามในมือ: ปุ่มแถวนี้เลือกสกิลของกระบี่เล่มนั้น (ไม่ใช่ของโหมด L)
+                    if (!WuyouState.localMode() && PhoenixState.heldActive()) {
+                        PhoenixState.select(client, i);
                         continue;
                     }
                     WuyouState.select(client, i);

@@ -63,6 +63,7 @@ public final class PhoenixRenderer {
             v.cache = CACHES.get(r.owner);
             PlayerEntity owner = world.getPlayerByUuid(r.owner);
             v.hand = owner == null ? null : WuyouState.hand(owner, td);
+            v.look = owner == null ? null : owner.getRotationVec(td);
 
             SCENE.build(v);
             if (!began) {

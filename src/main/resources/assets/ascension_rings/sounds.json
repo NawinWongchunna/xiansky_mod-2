@@ -270,5 +270,29 @@
         "stream": false
       }
     ]
+  },
+  "phx_draw": {
+    "sounds": [
+      {
+        "name": "ascension_rings:phx_draw",
+        "stream": false
+      }
+    ]
+  },
+  "phx_charge": {
+    "sounds": [
+      {
+        "name": "ascension_rings:phx_charge",
+        "stream": false
+      }
+    ]
+  },
+  "phx_strike": {
+    "sounds": [
+      {
+        "name": "ascension_rings:phx_strike",
+        "stream": false
+      }
+    ]
   }
 }

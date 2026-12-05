@@ -71,6 +71,19 @@ public class AscensionMod implements ModInitializer {
                     int sword = buf.readByte();
                     server.execute(() -> PhoenixSwordServer.retrieve(player, sword));
                 });
+        // โหมดกระบี่ในมือ: G = ชัก/เก็บกระบี่เข้าตัว, คลิกซ้าย = ร่ายสกิลที่เลือก
+        ServerPlayNetworking.registerGlobalReceiver(Net.WS_TOGGLE,
+                (server, player, handler, buf, responseSender) -> {
+                    int sword = buf.readByte();
+                    server.execute(() -> PhoenixSwordServer.toggle(player, sword));
+                });
+        ServerPlayNetworking.registerGlobalReceiver(Net.WS_CAST,
+                (server, player, handler, buf, responseSender) -> {
+                    int sword = buf.readByte();
+                    int skill = buf.readByte();
+                    Vec3d aim = buf.readBoolean() ? new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble()) : null;
+                    server.execute(() -> PhoenixSwordServer.cast(player, sword, skill, aim));
+                });
 
         ServerTickEvents.END_SERVER_TICK.register(CultivationServer::tick);
         ServerTickEvents.END_SERVER_TICK.register(WuyouServer::tick);

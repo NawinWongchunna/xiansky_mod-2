@@ -8,7 +8,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Vec3d;
 
-/** HUD กระบี่เทพสงคราม: ชื่อสกิลตัวเล็กจางเร็ว + คำใบ้ปุ่มตอนรอ/ตอนปัก + แฟลชจาง ๆ ตอนกระแทกพื้น (ไม่บังจอ) */
+/** HUD กระบี่เทพสงคราม: ชื่อสกิลตัวเล็กจางเร็ว + คำใบ้ปุ่มตอนรอ/ตอนปัก/ตอนถือในมือ + แถบคูลดาวน์เล็ก ๆ + แฟลชจาง ๆ ตอนกระแทกพื้น (ไม่บังจอ) */
 public final class PhoenixHud {
     private PhoenixHud() {}
 
@@ -32,6 +32,24 @@ public final class PhoenixHud {
                     ctx.drawCenteredTextWithShadow(mc.textRenderer, Text.translatable("message.ascension_rings.phx_title"), w / 2, h - 96, argb(a, 0xFFE0A0));
                 }
             }
+            // โหมดกระบี่ในมือ: บรรทัดเล็ก ๆ เหนือแถบไอเท็ม (ปุ่ม + ชื่อสกิล) + แถบคูลดาวน์บาง ๆ
+            if (mine.phase == PhoenixTimeline.HELD || mine.phase == PhoenixTimeline.STRIKE) {
+                float fa = mine.phase == PhoenixTimeline.STRIKE ? 1f : (float) smooth(t / 14.0);
+                String slotKey = keyName(AscensionClient.SW_KEYS[0], "Z");
+                String gKey = keyName(AscensionClient.SW_PHOENIX_KEY, "G");
+                String kKey = keyName(AscensionClient.SW_KEYS[dev.ascension.rings.WuyouTimeline.BLOOD], "K");
+                boolean longHint = mine.phase == PhoenixTimeline.HELD && mine.t(td) < 240.0;
+                Text skill = Text.translatable("skill.ascension_rings.phx_strike");
+                Text line = longHint
+                        ? Text.translatable("hud.ascension_rings.phx_held", slotKey, skill, gKey, kKey)
+                        : Text.translatable("hud.ascension_rings.phx_held_short", slotKey, skill);
+                int y = h - 62;
+                ctx.drawCenteredTextWithShadow(mc.textRenderer, line, w / 2, y, argb(0.92f * fa, 0xFFD9A0));
+                float cd = PhoenixState.cooldownFrac(td);
+                int bw = 64, bx = w / 2 - bw / 2, by = y + 11;
+                ctx.fill(bx, by, bx + bw, by + 2, argb(0.30f * fa, 0x000000));
+                ctx.fill(bx, by, bx + Math.round(bw * (1f - cd)), by + 2, argb((cd > 0f ? 0.55f : 0.9f) * fa, cd > 0f ? 0xB86A2A : 0xFFB45A));
+            }
             String hint = null;
             if (mine.phase == PhoenixTimeline.READY && t > 8) hint = "hud.ascension_rings.phx_hint_ready";
             else if (mine.phase == PhoenixTimeline.PLANTED && t > 40) hint = "hud.ascension_rings.phx_hint_planted";
@@ -53,6 +71,10 @@ public final class PhoenixHud {
             flash = Math.max(flash, (float) (0.34 * (1.0 - k / 12.0)));
         }
         if (flash > 0.01f) ctx.fill(0, 0, w, h, argb(flash, 0xFFE2B0));
+    }
+
+    private static String keyName(net.minecraft.client.option.KeyBinding k, String fallback) {
+        return k == null ? fallback : k.getBoundKeyLocalizedText().getString();
     }
 
     private static double smooth(double x) {

@@ -21,8 +21,11 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
+import net.minecraft.world.RaycastContext;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,7 +39,8 @@ import java.util.UUID;
  * กระบี่เทพสงครามนรกเพลิงวิหค — กด K (ตอนไม่ได้อยู่ในโหมดกระบี่ L) เหมือนปุ่ม V ที่ใช้ได้เมื่อไม่ได้ถือกระบี่
  *  K ครั้งที่ 1: พื้นร้าว แยกเป็นหลุมลาวา (ขุดบล็อกจริง) ด้ามกระบี่โผล่ ปีกกาง — แล้วรอ
  *  K ครั้งที่ 2: ชักกระบี่พุ่งขึ้นฟ้า กลับหัว ดิ่งปักจุดที่เล็ง (ซัดปลิว/เผา)
- *  คลิกขวาที่กระบี่: เก็บกลับมือ (พื้นคืนสภาพ) แล้วคูลดาวน์
+ *  คลิกขวาที่กระบี่: เก็บกลับมือ (พื้นคืนสภาพ) แล้วคูลดาวน์ — กระบี่ยังอยู่ในมือ (โหมดกระบี่ในมือ HELD)
+ *  โหมดกระบี่ในมือ: เลือกสกิลด้วยปุ่มแถว Z X C … แล้วคลิกซ้ายร่าย (ตอนนี้มี 1 สกิล = นกเพลิงพุ่งชน) กด G = ชัก/เก็บกระบี่เข้าตัว
  * ภาพ/ท่าของกระบี่คำนวณฝั่ง client จากเวลาของเฟส (PhoenixTimeline) — server ดูแลภูมิประเทศ ดาเมจ เสียง และสถานะ
  * โครงสร้างเป็น "ต่อเล่ม" (id ใน PhoenixTimeline) ไว้ให้เพิ่มกระบี่เล่มอื่นโดยไม่แตะระบบเดิม
  */
@@ -56,6 +60,8 @@ public final class PhoenixSwordServer {
         float cdx, cdz;
         int hold = 0;
         int seed;
+        /** STRIKE: id ของสิ่งมีชีวิตที่นกบินผ่านชนไปแล้ว (โดนครั้งเดียวต่อรอบ) */
+        final Set<Integer> hit = new HashSet<>();
         boolean carve;
         int restoreTotal = 0;
         final GroundEdit edit = new GroundEdit();
@@ -70,6 +76,8 @@ public final class PhoenixSwordServer {
     private static final Map<UUID, Run> RUNS = new HashMap<>();
     /** เวลาโลก (tick) ที่คูลดาวน์ของผู้เล่นหมด */
     private static final Map<UUID, Long> CD = new HashMap<>();
+    /** คูลดาวน์สกิลในมือ (นกเพลิงพุ่งชน) */
+    private static final Map<UUID, Long> CD_SKILL = new HashMap<>();
 
     private PhoenixSwordServer() {}
 
@@ -84,7 +92,8 @@ public final class PhoenixSwordServer {
         if (sword != PhoenixTimeline.SWORD_PHOENIX || !p.isAlive() || p.isSpectator()) return;
         UUID id = p.getUuid();
         Run cur = RUNS.get(id);
-        if (cur != null) {
+        // กำลังถือกระบี่ในมือ (HELD) = K เรียกกระบี่ลงหลุมได้เลย ส่วนเฟสอื่นของ K = ครั้งที่ 2 (พุ่ง/ปัก) หรือไม่ทำอะไร
+        if (cur != null && cur.phase != PhoenixTimeline.HELD) {
             if (cur.phase == PhoenixTimeline.READY) launch(p, cur, aim);
             return;
         }
@@ -193,6 +202,9 @@ public final class PhoenixSwordServer {
                 case PhoenixTimeline.LAUNCH -> tickLaunch(r, p);
                 case PhoenixTimeline.PLANTED -> tickPlanted(r, p);
                 case PhoenixTimeline.RETRIEVE -> tickRetrieve(r, p);
+                case PhoenixTimeline.HELD -> tickHeld(r, p);
+                case PhoenixTimeline.STRIKE -> tickStrike(r, p);
+                case PhoenixTimeline.STOW -> tickStow(r);
                 default -> { }
             }
         }
@@ -252,7 +264,217 @@ public final class PhoenixSwordServer {
             int span = Math.max(1, PhoenixTimeline.RETRIEVE_TOTAL - PhoenixTimeline.RETRIEVE_RESTORE_START - 4);
             r.edit.restore(r.w, Math.max(2, (int) Math.ceil(r.restoreTotal / (double) span)));
         }
-        if (t >= PhoenixTimeline.RETRIEVE_TOTAL) finish(r, true);
+        if (t >= PhoenixTimeline.RETRIEVE_TOTAL) {
+            // เก็บเสร็จ: กระบี่อยู่ในมือ (โหมดกระบี่ในมือ) — ถ้าผู้เล่นตาย/ย้ายมิติ/อยู่ในโหมดอื่น ให้จบเลย
+            if (!p.isAlive() || p.getServerWorld() != r.w || WuyouServer.isMode(r.owner) || CultivationServer.isActive(r.owner)) finish(r, true);
+            else toHeld(r, p, true);
+        }
+    }
+
+    // ------------------------------------------------------------------ โหมดกระบี่ในมือ
+
+    private static void heldAnchor(Run r, ServerPlayerEntity p) {
+        r.site = p.getPos();
+        r.plant = r.site;
+        Vec3d look = flatLook(p);
+        r.cdx = (float) look.x;
+        r.cdz = (float) look.z;
+    }
+
+    /** ปุ่ม G: ยังไม่มีกระบี่ = ชักกระบี่เข้ามือ, ถืออยู่ = เก็บเข้าตัว */
+    public static void toggle(ServerPlayerEntity p, int sword) {
+        if (sword != PhoenixTimeline.SWORD_PHOENIX || !p.isAlive() || p.isSpectator()) return;
+        UUID id = p.getUuid();
+        Run cur = RUNS.get(id);
+        if (cur == null) {
+            draw(p);
+            return;
+        }
+        if (cur.phase == PhoenixTimeline.HELD && cur.t > 8) beginStow(cur);
+    }
+
+    private static void draw(ServerPlayerEntity p) {
+        UUID id = p.getUuid();
+        if (WuyouServer.isMode(id)) return;
+        if (!Cultivation.has(p)) {
+            p.sendMessage(Text.translatable("message.ascension_rings.need_realm").formatted(Formatting.YELLOW), true);
+            return;
+        }
+        if (CultivationServer.isActive(id) || NineStepServer.isActive(id)) return;
+        Run r = new Run(id, PhoenixTimeline.SWORD_PHOENIX, p.getServerWorld());
+        r.phase = PhoenixTimeline.HELD;
+        r.t = 0;
+        r.seed = (int) (id.getLeastSignificantBits() ^ r.w.getTime());
+        heldAnchor(r, p);
+        RUNS.put(id, r);
+        sound(r.w, r.site, ModSounds.PHX_DRAW, 2.0f, 1.0f);
+        sendState(r);
+    }
+
+    private static void beginStow(Run r) {
+        r.phase = PhoenixTimeline.STOW;
+        r.t = 0;
+        sound(r.w, r.site, ModSounds.PHX_DRAW, 1.6f, 0.75f);
+        sendState(r);
+    }
+
+    private static void tickStow(Run r) {
+        if (r.t >= PhoenixTimeline.STOW_TOTAL) finish(r, false);
+    }
+
+    /** กลับมาถือกระบี่ในมือ: หลังเก็บจากหลุม/จุดปัก (คืนพื้น + เริ่มคูลดาวน์ K) หรือหลังร่ายสกิลเสร็จ */
+    private static void toHeld(Run r, ServerPlayerEntity p, boolean fromRetrieve) {
+        if (fromRetrieve) {
+            if (AscensionConfig.get().phoenixRestoreGround) r.edit.restoreAll(r.w);
+            else r.edit.forget();
+            if (AscensionConfig.get().phoenixCooldownTicks > 0) {
+                CD.put(r.owner, r.w.getTime() + AscensionConfig.get().phoenixCooldownTicks);
+            }
+        }
+        r.phase = PhoenixTimeline.HELD;
+        r.t = fromRetrieve ? 0 : PhoenixTimeline.DRAW_FADE + 10;
+        r.param = 0;
+        r.restoreTotal = 0;
+        r.hit.clear();
+        heldAnchor(r, p);
+        sendState(r);
+    }
+
+    private static void tickHeld(Run r, ServerPlayerEntity p) {
+        UUID id = r.owner;
+        if (!p.isAlive() || p.getServerWorld() != r.w || CultivationServer.isActive(id)) {
+            finish(r, false);
+            return;
+        }
+        // เข้าโหมดกระบี่ไร้กังวล (L) = เก็บกระบี่เล่มนี้เข้าตัว (สองโหมดแยกกัน)
+        if (WuyouServer.isMode(id)) {
+            beginStow(r);
+            return;
+        }
+        if (r.t % PhoenixTimeline.HELD_BEAT == 0) {
+            heldAnchor(r, p);
+            sendState(r);
+        }
+    }
+
+    // ------------------------------------------------------------------ สกิล: นกเพลิงพุ่งชน
+
+    /** คลิกซ้ายตอนถือกระบี่ในมือ = ร่ายสกิล skill (aim = จุดที่เล็งตามเมาส์ หรือ null) */
+    public static void cast(ServerPlayerEntity p, int sword, int skill, Vec3d aim) {
+        if (sword != PhoenixTimeline.SWORD_PHOENIX || !p.isAlive() || p.isSpectator()) return;
+        UUID id = p.getUuid();
+        Run r = RUNS.get(id);
+        if (r == null || r.phase != PhoenixTimeline.HELD || r.t < PhoenixTimeline.DRAW_FADE - 6) return;
+        if (skill != PhoenixTimeline.SKILL_STRIKE) return;
+        if (p.getServerWorld() != r.w || WuyouServer.isMode(id) || CultivationServer.isActive(id) || NineStepServer.isActive(id)) return;
+        Long until = CD_SKILL.get(id);
+        if (until != null && r.w.getTime() < until) {
+            p.sendMessage(Text.translatable("message.ascension_rings.cooldown", (until - r.w.getTime()) / 20 + 1).formatted(Formatting.RED), true);
+            return;
+        }
+        strike(p, r, aim);
+    }
+
+    private static void strike(ServerPlayerEntity p, Run r, Vec3d aim) {
+        AscensionConfig cfg = AscensionConfig.get();
+        ServerWorld w = r.w;
+        boolean hasAim = aim != null && finite(aim);
+        Vec3d body = p.getPos().add(0, PhoenixTimeline.ORIGIN_UP, 0);
+        Vec3d look = p.getRotationVec(1.0f);
+        Vec3d d0 = hasAim ? aim.subtract(body) : look;
+        if (d0.lengthSquared() < 0.25) d0 = look;
+        d0 = d0.normalize();
+        Vec3d origin = body.add(d0.multiply(PhoenixTimeline.ORIGIN_FWD));
+        Vec3d want = hasAim ? aim : origin.add(look.multiply(cfg.phoenixStrikeRange * 0.6));
+        Vec3d dv = want.subtract(origin);
+        double dist = dv.length();
+        if (dist < 4.0) {
+            dv = d0.multiply(4.0);
+            dist = 4.0;
+        }
+        if (dist > cfg.phoenixStrikeRange) {
+            dv = dv.multiply(cfg.phoenixStrikeRange / dist);
+            dist = cfg.phoenixStrikeRange;
+        }
+        Vec3d dir = dv.multiply(1.0 / dist);
+        Vec3d end = origin.add(dv);
+        // ชนบล็อกก่อนถึงเป้า = ระเบิดตรงจุดที่ชน (นกไม่ทะลุกำแพง)
+        BlockHitResult hit = w.raycast(new RaycastContext(origin, end, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, p));
+        if (hit.getType() == HitResult.Type.BLOCK) {
+            end = hit.getPos().subtract(dir.multiply(0.35));
+            dist = end.subtract(origin).length();
+            if (dist < 1.5) {
+                end = origin.add(dir.multiply(1.5));
+                dist = 1.5;
+            }
+        }
+        int ex = (int) Math.floor(end.x), ez = (int) Math.floor(end.z);
+        int gy = w.isChunkLoaded(ex >> 4, ez >> 4) ? groundY(w, ex, ez, end.y) : (int) Math.floor(end.y) - 1;
+        r.site = origin;
+        r.plant = end;
+        // STRIKE: cdx = ระดับผิวดินใต้จุดระเบิด (ให้ client วาดวงคลื่น/รอยร้าวบนพื้น), param = tick ที่นกบิน
+        r.cdx = gy;
+        r.cdz = 0f;
+        r.param = PhoenixTimeline.flightTicks(dist);
+        r.phase = PhoenixTimeline.STRIKE;
+        r.t = 0;
+        r.hit.clear();
+        CD_SKILL.put(r.owner, w.getTime() + Math.max(1, cfg.phoenixStrikeCooldownTicks));
+        sendState(r);
+    }
+
+    private static void tickStrike(Run r, ServerPlayerEntity p) {
+        int t = r.t;
+        int imp = PhoenixTimeline.STRIKE_CHARGE + r.param;
+        if (!p.isAlive() || p.getServerWorld() != r.w) {
+            finish(r, false);
+            return;
+        }
+        if (t == 1) sound(r.w, r.site, ModSounds.PHX_CHARGE, 3.0f, 1.0f);
+        if (t == PhoenixTimeline.STRIKE_CHARGE) sound(r.w, r.site, ModSounds.PHX_STRIKE, 5.0f, 1.0f);
+        if (t > PhoenixTimeline.STRIKE_CHARGE && t <= imp) strikePath(r, p, t);
+        if (t == imp) strikeImpact(r, p);
+        if (t >= imp + PhoenixTimeline.STRIKE_AFTER) toHeld(r, p, false);
+    }
+
+    /** นกบินผ่าน: สิ่งมีชีวิตที่อยู่บนเส้นทางโดนไฟลวก (ครั้งเดียวต่อรอบ) */
+    private static void strikePath(Run r, ServerPlayerEntity p, int t) {
+        AscensionConfig cfg = AscensionConfig.get();
+        double u = (t - PhoenixTimeline.STRIKE_CHARGE) / (double) Math.max(1, r.param);
+        Vec3d pos = r.site.add(r.plant.subtract(r.site).multiply(PhoenixTimeline.flightFrac(u)));
+        double rad = 2.6;
+        Box box = new Box(pos.x - rad - 1, pos.y - rad - 1, pos.z - rad - 1, pos.x + rad + 1, pos.y + rad + 1, pos.z + rad + 1);
+        for (LivingEntity e : r.w.getEntitiesByClass(LivingEntity.class, box, x -> WuyouServer.valid(p, x))) {
+            Vec3d c = e.getPos().add(0, e.getHeight() * 0.5, 0);
+            if (c.distanceTo(pos) > rad + e.getWidth() * 0.5) continue;
+            if (!r.hit.add(e.getId())) continue;
+            if (cfg.phoenixStrikePathDamage > 0) e.damage(r.w.getDamageSources().indirectMagic(p, p), cfg.phoenixStrikePathDamage);
+            e.setOnFireFor(4);
+        }
+    }
+
+    private static void strikeImpact(Run r, ServerPlayerEntity p) {
+        AscensionConfig cfg = AscensionConfig.get();
+        Vec3d c0 = r.plant;
+        sound(r.w, c0, ModSounds.PHX_IMPACT, 4.5f, 1.15f);
+        double rad = cfg.phoenixStrikeRadius;
+        Box box = new Box(c0.x - rad, c0.y - rad, c0.z - rad, c0.x + rad, c0.y + rad, c0.z + rad);
+        for (LivingEntity e : r.w.getEntitiesByClass(LivingEntity.class, box, x -> WuyouServer.valid(p, x))) {
+            Vec3d c = e.getPos().add(0, e.getHeight() * 0.5, 0);
+            double d = c.distanceTo(c0);
+            if (d > rad) continue;
+            float k = (float) (1.0 - 0.55 * d / rad);
+            if (cfg.phoenixStrikeDamage > 0) e.damage(r.w.getDamageSources().indirectMagic(p, p), cfg.phoenixStrikeDamage * k);
+            e.setOnFireFor(6);
+            double dx = e.getX() - c0.x, dz = e.getZ() - c0.z;
+            if (dx * dx + dz * dz < 1.0e-4) {
+                dx = r.plant.x - r.site.x;
+                dz = r.plant.z - r.site.z;
+            }
+            e.takeKnockback(1.5 * k + 0.3, -dx, -dz);
+            e.addVelocity(0, 0.5 * k, 0);
+            e.velocityModified = true;
+        }
     }
 
     // ------------------------------------------------------------------ K ครั้งที่ 2
@@ -438,6 +660,7 @@ public final class PhoenixSwordServer {
         Run r = RUNS.get(p.getUuid());
         if (r != null) finish(r, false);
         CD.remove(p.getUuid());
+        CD_SKILL.remove(p.getUuid());
     }
 
     /** ปิดเซิร์ฟเวอร์: คืนพื้นทุกหลุมที่ยังค้างอยู่ */
@@ -480,7 +703,11 @@ public final class PhoenixSwordServer {
         MinecraftServer server = r.w.getServer();
         if (server != null) {
             ServerPlayerEntity o = server.getPlayerManager().getPlayer(r.owner);
-            if (o != null) s.add(o);
+            if (o != null) {
+                s.add(o);
+                // กระบี่ในมือตามตัวผู้ร่าย: ผู้เล่นที่อยู่ใกล้ผู้ร่ายตอนนี้ต้องเห็นด้วย
+                if (o.getServerWorld() == r.w) s.addAll(PlayerLookup.around(r.w, o.getPos(), 400.0));
+            }
         }
         return new ArrayList<>(s);
     }

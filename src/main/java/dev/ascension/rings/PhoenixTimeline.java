@@ -9,6 +9,10 @@ package dev.ascension.rings;
  *  K ครั้งที่ 2  LAUNCH  ชักกระบี่ออกจากหลุม พุ่งขึ้นฟ้า กลับหัวที่จุดสูงสุด ดิ่งลงปักจุดที่เล็ง
  *                PLANTED ปักค้างเผาไหม้
  *  คลิกขวาที่กระบี่  RETRIEVE  กระบี่ลอยขึ้น เกลียวไฟพันตัว สลายเป็นสะเก็ดไฟไหลเข้ามือ (พื้นที่ขุดถูกคืนสภาพ)
+ *                HELD      กระบี่อยู่ในมือ (โหมดกระบี่ในมือ): ปุ่มแถว Z X C … เลือกสกิล คลิกซ้ายร่าย G ชัก/เก็บ K เรียกลงหลุมอีกครั้ง
+ *  คลิกซ้าย (HELD)   STRIKE    นกเพลิงพุ่งชน: รวมพลังเป็นนก → พุ่งตามแนวเล็ง → ชนระเบิด (WS_STATE: site = จุดกำเนิดนก, plant = จุดระเบิด,
+ *                              cdx = y ผิวดินใต้จุดระเบิด, param = tick ที่บิน) แล้วกลับ HELD
+ *                STOW      เก็บกระบี่เข้าตัว (กด G / เข้าโหมด L)
  *
  * กระบี่แต่ละเล่มของมอดนี้เป็น "เล่มใครเล่มมัน" — เล่มถัดไปเพิ่ม id ใหม่ต่อจาก {@link #SWORD_PHOENIX}
  */
@@ -21,6 +25,8 @@ public final class PhoenixTimeline {
 
     // ---- เฟส
     public static final int NONE = 0, RISE = 1, READY = 2, LAUNCH = 3, PLANTED = 4, RETRIEVE = 5;
+    /** โหมดกระบี่ในมือ: HELD ถือกระบี่ (รอใช้สกิล), STRIKE กำลังร่ายสกิลนกเพลิงพุ่งชน, STOW เก็บกระบี่เข้าตัว */
+    public static final int HELD = 6, STRIKE = 7, STOW = 8;
 
     // ---- หลุม (ขุดจริง)
     /** รัศมีปากหลุม / จำนวนชั้นที่ขุดลงไป (ชั้นล่างสุดเป็นลาวา) */
@@ -73,4 +79,37 @@ public final class PhoenixTimeline {
     // ---- เก็บ (คลิกขวา)
     /** เริ่มคืนพื้น / จบทั้งหมด */
     public static final int RETRIEVE_RESTORE_START = 22, RETRIEVE_TOTAL = 76;
+
+    // ---- โหมดกระบี่ในมือ (เก็บกระบี่ด้วยคลิกขวา หรือกด G) — เลือกสกิลด้วยปุ่มแถว Z X C … แล้วคลิกซ้ายร่าย
+    /** จำนวนสกิลในมือ (ตอนนี้มี 1: นกเพลิงพุ่งชน) และ id ของสกิล */
+    public static final int SKILLS = 1;
+    public static final int SKILL_STRIKE = 0;
+    /** ขนาดกระบี่ตอนถือ (1.0 = ขนาดเต็มตอนปักพื้น) / tick ที่กระบี่ค่อย ๆ ปรากฏในมือ / tick ที่เก็บเข้าตัว */
+    public static final double HELD_SCALE = 0.34;
+    public static final int DRAW_FADE = 18, STOW_TOTAL = 26;
+    /** server ส่งสถานะ HELD ซ้ำทุกกี่ tick (ให้คนที่เดินเข้ามาทีหลังเห็นกระบี่) */
+    public static final int HELD_BEAT = 40;
+
+    // ---- สกิล: นกเพลิงพุ่งชน (tick นับจากคลิก)
+    /** รวมพลังเป็นนกเพลิงตรงหน้า (นกถูกปักไว้ในโลก ณ จุดกำเนิด ไม่ตามผู้ร่ายที่เดิน) */
+    public static final int STRIKE_CHARGE = 24;
+    /** ความยาวภาพแรงระเบิด/นกสลาย หลังชน */
+    public static final int STRIKE_AFTER = 54;
+    /** จุดกำเนิดนก = ตัวผู้ร่าย + สูง ORIGIN_UP + ไปข้างหน้าตามแนวเล็ง ORIGIN_FWD */
+    public static final double ORIGIN_UP = 1.45, ORIGIN_FWD = 2.3;
+    /** ขนาดนกเพลิง (ครึ่งช่วงปีก ≈ 3.6 × ขนาด) */
+    public static final double STRIKE_SCALE = 1.15;
+    public static final int FLIGHT_MIN = 8, FLIGHT_MAX = 26;
+    public static final double FLIGHT_SPEED = 1.9;
+
+    /** tick ที่นกบินจากจุดกำเนิดถึงเป้า (ใช้ทั้ง server และ client) */
+    public static int flightTicks(double dist) {
+        return Math.max(FLIGHT_MIN, Math.min(FLIGHT_MAX, (int) Math.round(dist / FLIGHT_SPEED)));
+    }
+
+    /** สัดส่วนระยะทางที่บินได้ตามเวลา u (0..1): ออกตัวช้าแล้วเร่งขึ้นเรื่อย ๆ เหมือนนกดิ่งโฉบ */
+    public static double flightFrac(double u) {
+        double x = u < 0 ? 0 : Math.min(u, 1);
+        return Math.pow(x, 1.7);
+    }
 }

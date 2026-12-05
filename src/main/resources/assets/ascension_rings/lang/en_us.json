@@ -65,5 +65,9 @@
   "hud.ascension_rings.cu_title": "Nascent Soul Reached",
   "message.ascension_rings.phx_title": "HELLFIRE PHOENIX DIVINE WAR SWORD",
   "hud.ascension_rings.phx_hint_ready": "Press %s again to draw the sword and hurl it at your aim",
-  "hud.ascension_rings.phx_hint_planted": "Right-click the sword to take it back"
+  "hud.ascension_rings.phx_hint_planted": "Right-click the sword to take it back into your hand",
+  "key.ascension_rings.sw_phoenix": "Draw / sheathe the Hellfire Phoenix Divine War Sword (in hand: Z.. select skill, left-click to cast)",
+  "skill.ascension_rings.phx_strike": "Flame Phoenix Strike",
+  "hud.ascension_rings.phx_held": "[%1$s] %2$s  ·  left-click: cast  ·  %3$s: sheathe  ·  %4$s: call from the ground",
+  "hud.ascension_rings.phx_held_short": "[%1$s] %2$s"
 }

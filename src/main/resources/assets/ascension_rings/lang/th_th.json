@@ -65,5 +65,9 @@
   "hud.ascension_rings.cu_title": "บรรลุขั้นหยวนอิง",
   "message.ascension_rings.phx_title": "กระบี่เทพสงครามนรกเพลิงวิหค",
   "hud.ascension_rings.phx_hint_ready": "กด %s อีกครั้งเพื่อชักกระบี่พุ่งไปปักตรงจุดที่เล็ง",
-  "hud.ascension_rings.phx_hint_planted": "คลิกขวาที่กระบี่เพื่อเก็บกลับ"
+  "hud.ascension_rings.phx_hint_planted": "คลิกขวาที่กระบี่เพื่อเก็บเข้ามือ",
+  "key.ascension_rings.sw_phoenix": "ชัก/เก็บกระบี่เทพสงครามนรกเพลิงวิหคเข้ามือ (ในมือ: ปุ่ม Z.. เลือกสกิล คลิกซ้ายร่าย)",
+  "skill.ascension_rings.phx_strike": "นกเพลิงพุ่งชน",
+  "hud.ascension_rings.phx_held": "[%1$s] %2$s  ·  คลิกซ้าย: ร่าย  ·  %3$s: เก็บกระบี่  ·  %4$s: เรียกจากพื้น",
+  "hud.ascension_rings.phx_held_short": "[%1$s] %2$s"
 }

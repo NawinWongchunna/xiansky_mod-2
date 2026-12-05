@@ -46,6 +46,10 @@ public final class Net {
     public static final Identifier WS_PRESS = new Identifier(AscensionMod.MOD_ID, "ws_press");
     /** C2S: byte sword — คลิกขวาที่กระบี่เพื่อเก็บ */
     public static final Identifier WS_RETRIEVE = new Identifier(AscensionMod.MOD_ID, "ws_retrieve");
+    /** C2S: byte sword, byte skill, boolean hasAim (+3 double) — คลิกซ้ายตอนถือกระบี่ในมือ = ร่ายสกิลที่เลือก */
+    public static final Identifier WS_CAST = new Identifier(AscensionMod.MOD_ID, "ws_cast");
+    /** C2S: byte sword — ปุ่มชัก/เก็บกระบี่ในมือ (G) */
+    public static final Identifier WS_TOGGLE = new Identifier(AscensionMod.MOD_ID, "ws_toggle");
     /** S2C: uuid, byte sword, byte phase, int t (tick ที่ผ่านไปในเฟสนี้), site xyz, plant xyz, float cdx, float cdz, int param */
     public static final Identifier WS_STATE = new Identifier(AscensionMod.MOD_ID, "ws_state");
     /** S2C: uuid, byte sword */
