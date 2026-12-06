@@ -88,6 +88,27 @@ public final class PhoenixState {
         return mc.player == null ? null : RUNS.get(mc.player.getUuid());
     }
 
+    /**
+     * แรงกล้องสั่น (หน่วย: ตัวคูณ ~0..1.5) ณ ตำแหน่งกล้อง cam — มาจากพื้นสั่นตอนขุดหลุม/ชักกระบี่/ดิ่งปัก ลดตามระยะ (ไกลเกิน 40 บล็อกไม่สั่น)
+     * ปรับด้วย config phoenixCameraShake
+     */
+    public static double shake(Vec3d cam, float td) {
+        if (RUNS.isEmpty()) return 0.0;
+        double k = AscensionConfig.get().phoenixCameraShake;
+        if (k <= 0.0) return 0.0;
+        double best = 0.0;
+        for (Run r : RUNS.values()) {
+            if (r.phase != PhoenixTimeline.RISE && r.phase != PhoenixTimeline.LAUNCH && r.phase != PhoenixTimeline.PLANTED) continue;
+            double s = PhoenixTimeline.shake(r.phase, r.t(td));
+            if (s <= 0.002) continue;
+            Vec3d at = r.phase == PhoenixTimeline.PLANTED ? r.plant : r.site;
+            double d = cam.distanceTo(at);
+            double fall = Math.max(0.0, 1.0 - d / 40.0);
+            best = Math.max(best, s * fall * fall);
+        }
+        return best * k;
+    }
+
     // ------------------------------------------------------------------ รับจาก server
 
     public static void onState(UUID id, int sword, int phase, int elapsed, Vec3d site, Vec3d plant, float cdx, float cdz, int param) {

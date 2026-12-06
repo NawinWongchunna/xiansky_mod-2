@@ -45,6 +45,8 @@ final class PhoenixScene {
         final List<double[]> rad = new ArrayList<>();
         final List<Double> width = new ArrayList<>();
         final double R;
+        /** ไม่วาดรอยร้าวช่วงที่อยู่ใกล้กว่านี้ (ในปากหลุม — ไม่ให้ลอยเหนือหลุมที่ขุดแล้ว) */
+        double rMin = 0.0;
 
         CrackNet(long seed, double R, int mains) {
             this.R = R;
@@ -81,7 +83,13 @@ final class PhoenixScene {
     }
 
     static final class Cache {
-        CrackNet pit, hit;
+        CrackNet pit, hit, strike;
+        /** ก้อนดินที่จำลองฟิสิกส์ไว้แล้ว: หลุมตอนเรียกกระบี่ / หลุมกระแทกตอนปักพื้น */
+        PhoenixEarth.Data earth, crater;
+        /** สีดินที่ renderer สุ่มจากโลกแล้ว (ครั้งเดียวต่อรอบ) */
+        float[][] soil;
+        float[] cover;
+        boolean soilDone;
     }
 
     static final class View {
@@ -92,6 +100,13 @@ final class PhoenixScene {
         float cdx, cdz;
         long seed;
         Cache cache = new Cache();
+        /** สีดินจริงของบล็อกที่ถูกขุด (ชั้น 0..3) และสีหญ้าผิวบน (null = ไม่มีหญ้า) — renderer สุ่มจากโลก, null = ใช้สีดินมาตรฐาน */
+        float[][] soil;
+        float[] cover;
+        /** แสงโลกที่จุดนั้น 0..1 (กลางคืน/ในถ้ำ = มืด) */
+        float light = 1f;
+        /** ความสูงพื้นจริง (x,z) → y ผิวดิน; null = ถือว่าพื้นราบที่ระดับ site/plant */
+        PhoenixEarth.Ground ground;
     }
 
     static final class Pose {
@@ -104,7 +119,13 @@ final class PhoenixScene {
 
     final Mesh solid = new Mesh();
     final Mesh glow = new Mesh();
+    /** ก้อนดิน (ทึบ แสงกลางวัน) / รอยดำบนพื้น (โปร่งแสงปกติ) / ฝุ่น (สไปรต์โปร่งแสงปกติ ไม่ใช่แสงบวก) */
+    final Mesh dirt = new Mesh();
+    final Mesh decal = new Mesh();
+    final List<Spr> dust = new ArrayList<>();
     final List<Spr> sprites = new ArrayList<>();
+    private final PhoenixDig dig = new PhoenixDig(this);
+    private PhoenixEarth.Ground gfn = null;
     float swordAlpha = 1f;
     Vec3d swordCenter = null;
 
@@ -158,7 +179,7 @@ final class PhoenixScene {
         return mix(mix(HOT, FLAME, PhoenixSwordModel.ss(0.0, 0.28, u)), mix(EMBER, CRIMSON, PhoenixSwordModel.ss(0.45, 1.0, u)), PhoenixSwordModel.ss(0.22, 0.62, u));
     }
 
-    private void spr(Vec3d c, double size, float a, float[] col) {
+    void spr(Vec3d c, double size, float a, float[] col) {
         if (a <= 0.004f || size <= 0.001) return;
         sprites.add(new Spr(false, c, size, 0, Math.min(1f, a), col));
     }
@@ -168,7 +189,7 @@ final class PhoenixScene {
         sprites.add(new Spr(false, c, size, roll, Math.min(1f, a), col));
     }
 
-    private void flat(Vec3d c, double size, float a, float[] col) {
+    void flat(Vec3d c, double size, float a, float[] col) {
         if (a <= 0.004f || size <= 0.001) return;
         sprites.add(new Spr(true, c, size, 0, Math.min(1f, a), col));
     }
@@ -233,32 +254,47 @@ final class PhoenixScene {
 
     // ------------------------------------------------------------------ รอยร้าว
 
-    private void drawCracks(CrackNet net, Vec3d c, double growth, double inten, double clock) {
+    /**
+     * จุดของรอยร้าวเส้นที่ li ที่โผล่แล้วตามรัศมี lim (ตัดปลายที่ยังไม่ถึงให้พอดี) — rr รับรัศมีของแต่ละจุด
+     * วางตามความสูงพื้นจริงถ้ามี (ผิวดินไม่ราบ รอยร้าวจะแนบพื้น) ลอยเหนือพื้น yOff
+     */
+    Vec3d[] crackPts(CrackNet net, int li, Vec3d c, double lim, List<Double> rr, double yOff) {
+        double[][] p = net.pts.get(li);
+        double[] r = net.rad.get(li);
+        List<Vec3d> vis = new ArrayList<>();
+        double gc = gfn == null ? c.y : gfn.at(c.x, c.z);
+        for (int k = 0; k < p.length; k++) {
+            if (r[k] < net.rMin) continue;
+            if (r[k] <= lim) {
+                vis.add(crackAt(c, p[k][0], p[k][1], gc, yOff));
+                rr.add(r[k]);
+            } else {
+                if (k > 0 && r[k] > r[k - 1] && r[k - 1] <= lim) {
+                    double f = (lim - r[k - 1]) / (r[k] - r[k - 1]);
+                    vis.add(crackAt(c, p[k - 1][0] + (p[k][0] - p[k - 1][0]) * f, p[k - 1][1] + (p[k][1] - p[k - 1][1]) * f, gc, yOff));
+                    rr.add(lim);
+                }
+                break;
+            }
+        }
+        return vis.toArray(new Vec3d[0]);
+    }
+
+    private Vec3d crackAt(Vec3d c, double ox, double oz, double gc, double yOff) {
+        double x = c.x + ox, z = c.z + oz;
+        double dy = gfn == null ? 0.0 : Math.max(-1.5, Math.min(1.5, gfn.at(x, z) - gc));
+        return new Vec3d(x, c.y + dy + yOff, z);
+    }
+
+    void drawCracks(CrackNet net, Vec3d c, double growth, double inten, double clock) {
         if (growth <= 0.001 || inten <= 0.01) return;
         double lim = growth * net.R;
-        double y = c.y + 0.07;
         for (int li = 0; li < net.pts.size(); li++) {
-            double[][] p = net.pts.get(li);
-            double[] r = net.rad.get(li);
             double ws = net.width.get(li);
-            List<Vec3d> vis = new ArrayList<>();
             List<Double> rr = new ArrayList<>();
-            for (int k = 0; k < p.length; k++) {
-                if (r[k] <= lim) {
-                    vis.add(new Vec3d(c.x + p[k][0], y, c.z + p[k][1]));
-                    rr.add(r[k]);
-                } else {
-                    if (k > 0 && r[k] > r[k - 1] && r[k - 1] <= lim) {
-                        double f = (lim - r[k - 1]) / (r[k] - r[k - 1]);
-                        vis.add(new Vec3d(c.x + p[k - 1][0] + (p[k][0] - p[k - 1][0]) * f, y, c.z + p[k - 1][1] + (p[k][1] - p[k - 1][1]) * f));
-                        rr.add(lim);
-                    }
-                    break;
-                }
-            }
-            int n = vis.size();
+            Vec3d[] pts = crackPts(net, li, c, lim, rr, 0.07);
+            int n = pts.length;
             if (n < 2) continue;
-            Vec3d[] pts = vis.toArray(new Vec3d[0]);
             double[] hwW = new double[n], hwC = new double[n];
             float[][] cw = new float[n][], cc = new float[n][];
             float[] aw = new float[n], ac = new float[n];
@@ -281,7 +317,7 @@ final class PhoenixScene {
 
     // ------------------------------------------------------------------ สะเก็ดไฟลอยขึ้น (ไม่มีสถานะ: คำนวณจากเวลา)
 
-    private void embers(Vec3d base, double radius, double height, int n, double clock, double a, double speed, double seed, double size) {
+    void embers(Vec3d base, double radius, double height, int n, double clock, double a, double speed, double seed, double size) {
         if (a <= 0.01) return;
         for (int i = 0; i < n; i++) {
             double u0 = hash(i + seed), u1 = hash(i * 1.7 + 3.1 + seed), u2 = hash(i * 2.3 + 7.7 + seed), u3 = hash(i * 0.9 + 1.3 + seed);
@@ -505,23 +541,21 @@ final class PhoenixScene {
         }
     }
 
-    /** ฟื้นพื้นที่หลุม: รอยร้าว + ขอบหลุมเรืองแดง + ลาวาก้นหลุม + สะเก็ดไฟลอยขึ้น */
-    private void pitFx(View v, double grow, double inten, double split, double fade) {
-        if (fade <= 0.01) return;
-        if (v.cache.pit == null) v.cache.pit = new CrackNet(v.seed, 16.0, 11);
-        drawCracks(v.cache.pit, v.site, grow, inten * fade, v.clock);
-        if (split <= 0.001) return;
-        double pul = 0.85 + 0.15 * Math.sin(v.clock * 0.17);
-        ringStrip(v.site.add(0, 0.08, 0), -0.1, 0.45, 56, true, EMBER, (float) (0.85 * split * fade * pul), v.clock, 0.35);
-        ringStrip(v.site.add(0, 0.09, 0), -0.25, 0.14, 56, true, HOT, (float) (0.75 * split * fade * pul), v.clock, 0.4);
-        flat(new Vec3d(v.site.x, v.site.y - 3.0, v.site.z), 3.4, (float) (0.62 * split * fade * pul), LAVA);
-        spr(v.site.add(0, 1.5, 0), 3.6, (float) (0.22 * split * fade * pul), LAVA);
-        embers(v.site.add(0, -2.8, 0), 2.1, 10.0, 26, v.clock, 0.95 * split * fade, 0.10, 3.0, 0.20);
+    /** สภาพหลุมที่ขุดเสร็จแล้ว: ร้าวดำ+รอยร้าวเรืองจาง รอยไหม้ กองดินรอบปากหลุม ลาวา/ควัน/สะเก็ดไฟ (fadeT >= 0 = กำลังคืนพื้น) */
+    private void pitFx(View v, double inten, double fade, double fadeT) {
+        dig.pitState(v, fade, fadeT, inten);
+    }
+
+    /** รอยร้าวรอบจุดปัก (เว้นในหลุมกระแทก) */
+    CrackNet hitNet(View v) {
+        CrackNet n = new CrackNet(v.seed * 31 + 7, 12.0, 10);
+        n.rMin = 3.0;
+        return n;
     }
 
     /** กระบี่โผล่ขึ้นพร้อมก้อนไฟที่ด้ามรอบปาก */
     private void hitFx(View v, double t) {
-        if (v.cache.hit == null) v.cache.hit = new CrackNet(v.seed * 31 + 7, 17.0, 12);
+        if (v.cache.hit == null) v.cache.hit = hitNet(v);
         double grow = sm(t / 14.0);
         double inten = lerp(1.0, 0.5, sm(t / 70.0)) * (0.88 + 0.12 * Math.sin(v.clock * 0.13));
         drawCracks(v.cache.hit, v.plant, grow, inten, v.clock);
@@ -532,7 +566,13 @@ final class PhoenixScene {
     void build(View v) {
         solid.clear();
         glow.clear();
+        dirt.clear();
+        decal.clear();
+        dust.clear();
         sprites.clear();
+        gfn = v.ground;
+        dirt.twoSided = false;
+        decal.twoSided = false;
         solid.twoSided = false;
         glow.twoSided = true;
         swordAlpha = 1f;
@@ -548,34 +588,40 @@ final class PhoenixScene {
             case PhoenixTimeline.STOW -> buildStow(v);
             default -> { }
         }
+        // ฝุ่นเป็นสไปรต์โปร่งแสงปกติ: วาดไกล→ใกล้ ให้ซ้อนกันถูกต้อง
+        if (dust.size() > 1 && v.cam != null) {
+            final Vec3d cam = v.cam;
+            dust.sort((p, q) -> Double.compare(d2(q.c, cam), d2(p.c, cam)));
+        }
+    }
+
+    private static double d2(Vec3d a, Vec3d b) {
+        double x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
+        return x * x + y * y + z * z;
     }
 
     private void buildRise(View v) {
         double t = v.t;
-        double grow = sm(t / PhoenixTimeline.CRACK_END);
-        double split = sm((t - PhoenixTimeline.SPLIT_START) / (PhoenixTimeline.SPLIT_END - PhoenixTimeline.SPLIT_START));
-        pitFx(v, grow, sm(t / 12.0), split, 1.0);
-        // แฟลชตอนพื้นแยก
-        double fk = t - PhoenixTimeline.SPLIT_START;
-        if (fk >= 0 && fk < 12) spr(v.site.add(0, 1.2, 0), 8.0 * (1 - fk / 12.0) + 2.0, (float) (0.7 * (1 - fk / 12.0)), HOT);
-        // ไฟพุ่งจากรอยแยกตอนเริ่มโผล่
+        // พื้นสั่น → ร้าวดำ → ขุดดินจริงทีละชั้น (ก้อนดิน ฝุ่น ลาวา) — ดู PhoenixDig / PhoenixEarth
+        dig.rise(v, t);
+        // ไฟพุ่งจากปากหลุมตอนด้ามเริ่มโผล่
         double sk = sm((t - PhoenixTimeline.EMERGE_START) / 20.0) * (1.0 - sm((t - PhoenixTimeline.UNFURL_END) / 14.0));
-        spout(v, v.site.add(0, -2.5, 0), 6.0, 5, v.clock, 0.55 * sk, 1.4, 0.55);
+        spout(v, v.site.add(0, -2.5, 0), 6.0, 5, v.clock, 0.40 * sk, 1.4, 0.55);
         Pose p = risePose(v, t);
         if (p != null) emitSword(v, p);
-        // ไอร้อนก่อนโผล่: แสงวูบที่ปากหลุม
-        spr(v.site.add(0, 0.6, 0), 5.0, (float) (0.28 * split), LAVA);
+        // ไอร้อนที่ปากหลุมเมื่อลาวาขึ้น
+        spr(v.site.add(0, 0.6, 0), 5.0, (float) (0.16 * PhoenixDig.heat(t)), LAVA);
     }
 
     private void buildReady(View v) {
-        pitFx(v, 1.0, 0.82 + 0.12 * Math.sin(v.clock * 0.1), 1.0, 1.0);
+        pitFx(v, 0.82 + 0.12 * Math.sin(v.clock * 0.1), 1.0, -1.0);
         emitSword(v, readyPose(v));
         spout(v, v.site.add(0, -2.5, 0), 5.0, 4, v.clock, 0.35, 1.2, 0.5);
     }
 
     private void buildLaunch(View v) {
         double t = v.t;
-        pitFx(v, 1.0, 0.8, 1.0, 1.0);
+        pitFx(v, 0.8, 1.0, -1.0);
         Flight f = new Flight(v);
         // ชักออกจากหลุม: ไฟระเบิดขึ้นจากปาก + วงคลื่นบนพื้น
         double wk = t - (PhoenixTimeline.WRENCH - 3);
@@ -624,7 +670,8 @@ final class PhoenixScene {
 
     private void buildPlanted(View v) {
         double t = v.t;
-        pitFx(v, 1.0, 0.55, 1.0, 1.0);
+        pitFx(v, 0.55, 1.0, -1.0);
+        dig.impact(v, t, 1.0, -1.0);
         hitFx(v, t);
         Vec3d P = v.plant;
         // แฟลชแรงกระแทก
@@ -657,9 +704,10 @@ final class PhoenixScene {
     private void buildRetrieve(View v) {
         double t = v.t;
         double fade = 1.0 - sm((t - 8) / 52.0);
-        pitFx(v, 1.0, 0.55 * fade, 1.0, fade);
+        pitFx(v, 0.55, fade, v.t);
         if (v.param == 1) {
-            if (v.cache.hit == null) v.cache.hit = new CrackNet(v.seed * 31 + 7, 17.0, 12);
+            dig.impact(v, 100.0, fade, v.t);
+            if (v.cache.hit == null) v.cache.hit = hitNet(v);
             drawCracks(v.cache.hit, v.plant, 1.0, 0.5 * fade, v.clock);
             embers(v.plant.add(0, 0.3, 0), 1.9, 7.5, 26, v.clock, 0.8 * fade, 0.09, 9.0, 0.19);
         }
@@ -1207,8 +1255,8 @@ final class PhoenixScene {
             ringStrip(gp.add(0, 0.16, 0), r, 0.55 + age * 0.08, 64, false, j == 0 ? HOT : (j == 1 ? FLAME : EMBER), (float) (0.95 * (1 - k) * (1 - k)), v.clock, 0.0);
         }
         if (grounded) {
-            if (v.cache.hit == null) v.cache.hit = new CrackNet(v.seed * 31 + 7, 10.0, 10);
-            drawCracks(v.cache.hit, gp, sm(tau / 10.0), 0.95 * fade2, v.clock);
+            if (v.cache.strike == null) v.cache.strike = new CrackNet(v.seed * 31 + 7, 10.0, 10);
+            drawCracks(v.cache.strike, gp, sm(tau / 10.0), 0.95 * fade2, v.clock);
             flat(gp.add(0, 0.1, 0), 10.0 * sm(tau / 8.0) + 3.0, (float) (0.46 * (1.0 - sm(tau / PhoenixTimeline.STRIKE_AFTER)) + 0.10 * fade2), LAVA);
         }
         spout(v, gp, 10.0 * (0.55 + 0.45 * (1 - sm(tau / 30.0))), 8, v.clock, 0.9 * (1.0 - sm(tau / 34.0)), 2.2, 0.8);

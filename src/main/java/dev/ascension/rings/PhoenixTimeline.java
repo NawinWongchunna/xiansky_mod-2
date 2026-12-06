@@ -4,7 +4,9 @@ package dev.ascension.rings;
  * ค่าคงที่/เวลาของ "กระบี่เทพสงครามนรกเพลิงวิหค" (กด K ตอนไม่ได้อยู่ในโหมดกระบี่ L) ที่ server และ client ใช้ร่วมกัน
  *
  * ลำดับสกิล:
- *  K ครั้งที่ 1  RISE    พื้นร้าว → แยกเป็นหลุมลาวา (ขุดบล็อกจริง) → ด้ามกระบี่ค่อย ๆ โผล่ ปีกกาง หางไฟลุก
+ *  K ครั้งที่ 1  RISE    พื้นสั่น+ร้าวมืด → "ขุดดินจริง" ทีละชั้นจากกลางออกขอบ (server ลบบล็อกตาม {@link #digTick},
+ *                        client เห็นก้อนดินกระเด็นด้วยฟิสิกส์ + ฝุ่นพุ่ง จากตารางเดียวกัน) → ลาวาซึมที่ก้นหลุม
+ *                        → ด้ามกระบี่ค่อย ๆ โผล่ ปีกกาง หางไฟลุก
  *                READY   กระบี่ลอยค้างในหลุม รอ K ครั้งที่ 2
  *  K ครั้งที่ 2  LAUNCH  ชักกระบี่ออกจากหลุม พุ่งขึ้นฟ้า กลับหัวที่จุดสูงสุด ดิ่งลงปักจุดที่เล็ง
  *                PLANTED ปักค้างเผาไหม้
@@ -46,19 +48,78 @@ public final class PhoenixTimeline {
         return Math.max(1.2, base + n * (1.0 - 0.15 * layer));
     }
 
-    // ---- K ครั้งที่ 1 (tick นับจากกด)
-    /** รอยร้าวแผ่ */
-    public static final int CRACK_END = 48;
-    /** พื้นเริ่มแยก → หลุมขุดเสร็จ (ขุดทีละชั้น ชั้นละ (END-START)/PIT_DEPTH tick) */
-    public static final int SPLIT_START = 36, SPLIT_END = 84;
-    /** ด้ามค่อย ๆ โผล่ */
-    public static final int EMERGE_START = 76, EMERGE_END = 138;
+    // ---- K ครั้งที่ 1 (tick นับจากกด): พื้นสั่น → ขุดดินจริงทีละชั้น → ลาวาซึม → ด้ามโผล่
+    /** รอยร้าวแผ่ (ร้าวมืดก่อน แล้วค่อยเรืองเมื่อความร้อนดันขึ้นมา) */
+    public static final int CRACK_END = 44;
+    /** ขุดบล็อกจริง: เซลล์แรกถูกขุดที่ DIG_START เซลล์สุดท้าย (ชั้นลาวา) ที่ DIG_END — ลำดับตาม {@link #digTick} */
+    public static final int DIG_START = 30, DIG_END = 100;
+    /** ชั้นถัดลงไปเริ่มขุดห่างกันกี่ tick / ในชั้นเดียวกันขุดจากกลางออกขอบใช้เวลากี่ tick / ความเอียงเกลียวสว่านเป็น tick */
+    public static final int LAYER_GAP = 14, RING_SPAN = 20, SWIRL = 6;
+    /** ด้ามค่อย ๆ โผล่ (เริ่มเมื่อชั้นลาวาเกือบเสร็จ) */
+    public static final int EMERGE_START = 94, EMERGE_END = 154;
     /** ปีกการ์ดกาง */
-    public static final int UNFURL_START = 116, UNFURL_END = 156;
+    public static final int UNFURL_START = 132, UNFURL_END = 172;
     /** หางไฟจากหงอนลุก / เข้าสู่ READY */
-    public static final int IGNITE_START = 130, RISE_TOTAL = 164;
-    /** เสียงด้ามโผล่เริ่มเล่นที่ tick นี้ */
-    public static final int RISE_SOUND_AT = 60;
+    public static final int IGNITE_START = 146, RISE_TOTAL = 182;
+    /** เสียงขุดดิน (ดังกึกก้อง/ดินแตก/เศษกรวด ยาว ~5.5 วินาที) เริ่มก่อนขุด / เสียงด้ามโผล่เริ่มที่ tick นี้ */
+    public static final int DIG_SOUND_AT = 12, RISE_SOUND_AT = 82;
+    /** หินแมกมาที่ขอบหลุม (ดินถูกความร้อนเผา) ไล่เกิดหลังขุดเริ่มกี่ tick */
+    public static final int RIM_DELAY = 26;
+
+    private static int cellHash(int a, int b, int c, int seed) {
+        int h = a * 73856093 ^ b * 19349663 ^ c * 83492791 ^ seed * 668265263;
+        h ^= h >>> 13;
+        h *= 1274126177;
+        h ^= h >>> 16;
+        return h;
+    }
+
+    /**
+     * tick (นับจากกด K) ที่เซลล์บล็อก (dx,dz) ของชั้น layer (0 = ผิวดิน) ถูกขุด — -1 = ไม่อยู่ในหลุม
+     * เหมือนสว่านเกลียวไฟ: ชั้นบนก่อน ในชั้นเดียวกันขุดจากแกนกลางออกไปผนัง (ขุดวนเป็นเกลียวเล็กน้อย) ชั้นล่างเริ่มตามมาห่างกัน LAYER_GAP
+     * server ขุดบล็อกตามนี้ และ client คำนวณซ้ำเพื่อให้เศษดิน/ฝุ่นออกจากบล็อกที่หายไปจริง
+     */
+    public static int digTick(int layer, int dx, int dz, int seed) {
+        if (layer < 0 || layer >= PIT_DEPTH) return -1;
+        double rr = pitRadius(layer, Math.atan2(dz, dx));
+        double d2 = (double) dx * dx + (double) dz * dz;
+        if (d2 > rr * rr) return -1;
+        double rn = Math.sqrt(d2) / rr;
+        double swirl = (Math.atan2(dz, dx) / (2 * Math.PI) + 0.5) * SWIRL * (0.35 + 0.65 * rn);
+        int jit = cellHash(dx, dz, layer, seed) & 3;
+        int t = DIG_START + layer * LAYER_GAP + (int) Math.round(rn * RING_SPAN + swirl) + jit - 1;
+        return Math.max(DIG_START + layer * LAYER_GAP, Math.min(DIG_END, t));
+    }
+
+    /** tick ที่หินแมกมาขอบหลุมของเซลล์ (dx,dz) เกิด — -1 = ไม่เกิด (สุ่มหนาแน่น ~18% ของวงแหวนรอบปากหลุม) */
+    public static int rimTick(int dx, int dz, int seed) {
+        double d = Math.sqrt((double) dx * dx + (double) dz * dz);
+        if (d < PIT_R + 0.7 || d > PIT_R + 2.6) return -1;
+        int h = cellHash(dx, dz, 91, seed);
+        if (((h >>> 8) & 0xFF) >= 46) return -1;
+        return DIG_START + RIM_DELAY + (int) Math.round((d - PIT_R - 0.7) * 7.0) + ((h >>> 20) & 7);
+    }
+
+    /** แรงสั่นของพื้น 0..1 ตามเฟสและเวลา (ใช้ทำกล้องสั่น) — ค่อยสั่นขึ้นก่อนขุด ระเบิดตอนเริ่มขุด สั่นต่ำ ๆ ตลอดการขุด */
+    public static double shake(int phase, double t) {
+        double s = 0.0;
+        if (phase == RISE) {
+            double a = t < 2 ? 0 : Math.min(1.0, (t - 2) / 26.0);
+            s += 0.20 * a * a * (3 - 2 * a);
+            double b = t - DIG_START;
+            if (b > -3) s += (b < 0 ? (b + 3) / 3.0 : Math.exp(-b / 14.0));
+            double w = t < DIG_START ? 0 : (t > DIG_END + 14 ? 0 : (t > DIG_END ? 1 - (t - DIG_END) / 14.0 : 1.0));
+            s += 0.28 * w;
+        } else if (phase == LAUNCH) {
+            double b = t - (WRENCH - 1);
+            if (b > 0) s += 0.55 * Math.exp(-b / 8.0);
+            double c = t - IMPACT;
+            if (c > -2 && c < 0) s += 0.1;
+        } else if (phase == PLANTED) {
+            s += Math.exp(-t / 16.0);
+        }
+        return Math.min(1.0, s);
+    }
 
     // ---- K ครั้งที่ 2
     /** ชักออกจากหลุม / พุ่งถึงจุดสูงสุด / พลิกหัวกลับ / ดิ่งถึงพื้น (tick นับจากกด) */

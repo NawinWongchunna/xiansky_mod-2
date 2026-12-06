@@ -41,6 +41,11 @@ final class MeshRender {
     /** กระบี่เทพสงครามนรกเพลิงวิหค: เหล็กดำ/ทองสะท้อนแสงไฟ */
     static final Lit EMBER = new Lit(0.20f, 0.44f, new float[]{1.0f, 0.40f, 0.12f}, true);
 
+    /** ก้อนดิน/หิน: แสงกลางวันธรรมดา (Lambert) ไม่มีแสงขอบ — สีมาจากบล็อกจริง */
+    static final Lit DIRT = new Lit(0.50f, 0.0f, new float[]{0f, 0f, 0f});
+    /** รอยดำบนพื้น (ดินไหม้/รอยร้าว): ใช้สีจุดยอดตรง ๆ ไม่ผ่านแสง */
+    static final Lit DECAL = new Lit(1.0f, 0.0f, new float[]{0f, 0f, 0f});
+
     private static final Vec3d K1 = new Vec3d(-0.45, 0.65, 0.62).normalize();
     private static final Vec3d K2 = new Vec3d(0.70, 0.10, -0.70).normalize();
     private static final Vec3d K3 = new Vec3d(0.30, -0.80, 0.50).normalize();

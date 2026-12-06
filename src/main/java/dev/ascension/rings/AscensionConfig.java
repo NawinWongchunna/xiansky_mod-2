@@ -113,6 +113,8 @@ public final class AscensionConfig {
     public float phoenixStrikePathDamage = 12.0f;
     public float phoenixStrikeDamage = 32.0f;
     public double phoenixStrikeRadius = 8.0;
+    /** กล้องสั่นตามแรงสั่นของพื้นตอนขุดหลุม/ดิ่งปัก (0 = ปิด, 1 = ปกติ, 2 = แรงขึ้น) */
+    public double phoenixCameraShake = 1.0;
 
     /** เวอร์ชันของ config (v3 = ถอดสกิล P/G/J ออก เหลือระบบหยวนอิง + วิชาคุมกระบี่) */
     public int configVersion = 0;

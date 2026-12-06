@@ -21,6 +21,8 @@ public final class ModSounds {
 
     // กระบี่เทพสงครามนรกเพลิงวิหค (สกิล K): พื้นแยก / ด้ามโผล่ / พุ่งฟ้า / ดิ่งลง / ปักพื้น / ไฟลุกค้าง (ลูป 8 วิ) / เก็บ
     public static final SoundEvent PHX_CRACK = reg("phx_crack");
+    /** เสียงขุดดิน: พื้นสั่นกึกก้อง → ระเบิดดินแตก → ดินร่วงกรวดไหล (ยาว ~6 วินาที) */
+    public static final SoundEvent PHX_DIG = reg("phx_dig");
     public static final SoundEvent PHX_RISE = reg("phx_rise");
     public static final SoundEvent PHX_LAUNCH = reg("phx_launch");
     public static final SoundEvent PHX_PLUNGE = reg("phx_plunge");

@@ -294,5 +294,13 @@
         "stream": false
       }
     ]
+  },
+  "phx_dig": {
+    "sounds": [
+      {
+        "name": "ascension_rings:phx_dig",
+        "stream": false
+      }
+    ]
   }
 }

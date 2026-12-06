@@ -2,6 +2,7 @@ package dev.ascension.rings.mixin;
 
 import dev.ascension.rings.client.cult.CultCamera;
 import dev.ascension.rings.client.cult.CultState;
+import dev.ascension.rings.client.phoenix.PhoenixState;
 import net.minecraft.client.render.Camera;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.hit.HitResult;
@@ -58,5 +59,18 @@ public abstract class CameraMixin {
         float yaw0 = getYaw(), pitch0 = getPitch();
         setPos(from.add(target.subtract(from).multiply(w)));
         setRotation(CultCamera.lerpAngle(yaw0, cam.yaw, w), pitch0 + (cam.pitch - pitch0) * w);
+    }
+
+    /** พื้นสั่นตอนกระบี่เทพสงครามขุดหลุม/ดิ่งปัก: กล้องสั่นเบา ๆ ตามระยะ (ปิดได้ด้วย config phoenixCameraShake) — ไม่ทำตอนคัทซีน */
+    @Inject(method = "update", at = @At("TAIL"))
+    private void ascension$phoenixShake(BlockView area, Entity focused, boolean thirdPerson, boolean inverseView,
+                                        float tickDelta, CallbackInfo ci) {
+        if (focused == null || CultState.cameraWeight(tickDelta) > 0.001f) return;
+        Vec3d at = getPos();
+        double a = PhoenixState.shake(at, tickDelta);
+        if (a <= 0.003) return;
+        double t = PhoenixState.clientTick + tickDelta;
+        setPos(at.add(Math.sin(t * 2.7) * a * 0.045, Math.sin(t * 3.3 + 1.0) * a * 0.055, Math.sin(t * 2.9 + 2.0) * a * 0.045));
+        setRotation(getYaw() + (float) (Math.sin(t * 2.3) * a * 0.55), getPitch() + (float) (Math.sin(t * 3.1 + 0.7) * a * 0.40));
     }
 }

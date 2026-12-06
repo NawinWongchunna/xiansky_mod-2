@@ -8,6 +8,7 @@ import dev.ascension.rings.network.Net;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.LivingEntity;
@@ -213,18 +214,12 @@ public final class PhoenixSwordServer {
     private static void tickRise(Run r, ServerPlayerEntity p) {
         int t = r.t;
         if (t == 1) sound(r.w, r.site, ModSounds.PHX_CRACK, 4.0f, 1.0f);
+        if (t == PhoenixTimeline.DIG_SOUND_AT) sound(r.w, r.site, ModSounds.PHX_DIG, 5.0f, 1.0f);
         if (t == PhoenixTimeline.RISE_SOUND_AT) sound(r.w, r.site, ModSounds.PHX_RISE, 4.0f, 1.0f);
-        if (t == PhoenixTimeline.SPLIT_START) {
-            if (r.carve && AscensionConfig.get().phoenixPitRim) carveRim(r);
-            splitBlast(r, p);
-        }
-        if (r.carve) {
-            int step = (PhoenixTimeline.SPLIT_END - PhoenixTimeline.SPLIT_START) / PhoenixTimeline.PIT_DEPTH;
-            if (t >= PhoenixTimeline.SPLIT_START && (t - PhoenixTimeline.SPLIT_START) % step == 0) {
-                int layer = (t - PhoenixTimeline.SPLIT_START) / step;
-                if (layer < PhoenixTimeline.PIT_DEPTH) carveLayer(r, layer);
-            }
-        }
+        if (t == PhoenixTimeline.DIG_START) splitBlast(r, p);
+        // ขุดบล็อกจริงทีละก้อนตามตารางเวลา (client คำนวณตารางเดียวกันเพื่อให้เศษดิน/ฝุ่นออกจากบล็อกที่หายไปจริง)
+        if (r.carve && t >= PhoenixTimeline.DIG_START && t <= PhoenixTimeline.DIG_END) digStep(r, t);
+        if (r.carve && AscensionConfig.get().phoenixPitRim && t >= PhoenixTimeline.DIG_START && t <= PhoenixTimeline.DIG_END + 12) rimStep(r, t);
         if (t >= PhoenixTimeline.RISE_TOTAL) {
             r.phase = PhoenixTimeline.READY;
             r.t = 0;
@@ -559,44 +554,51 @@ public final class PhoenixSwordServer {
 
     // ------------------------------------------------------------------ ภูมิประเทศ (ขุดจริง + คืนสภาพ)
 
-    private static void carveLayer(Run r, int layer) {
+    /**
+     * ขุดเซลล์ที่ถึงเวลาใน tick นี้ (PhoenixTimeline.digTick): ชั้นบนก่อน จากแกนกลางออกผนัง ชั้นล่างสุดกลายเป็นลาวา
+     * เซลล์ที่เป็นของแข็งจะส่งเหตุการณ์ "บล็อกแตก" ของเกม (อนุภาคเศษบล็อกจริง + เสียงดินแตก) บางส่วน — ไม่เกินจำนวนต่อ tick กันสแปม
+     */
+    private static void digStep(Run r, int t) {
         AscensionConfig cfg = AscensionConfig.get();
         BlockState air = Blocks.AIR.getDefaultState();
-        BlockState floor = layer == PhoenixTimeline.PIT_DEPTH - 1
-                ? (cfg.phoenixPitLava ? Blocks.LAVA.getDefaultState() : Blocks.MAGMA_BLOCK.getDefaultState())
-                : air;
+        BlockState lava = cfg.phoenixPitLava ? Blocks.LAVA.getDefaultState() : Blocks.MAGMA_BLOCK.getDefaultState();
         int cx = (int) Math.floor(r.site.x), cz = (int) Math.floor(r.site.z);
-        int y = r.gy - 1 - layer;
         int R = (int) Math.ceil(PhoenixTimeline.PIT_R + 1.0);
         BlockPos.Mutable m = new BlockPos.Mutable();
-        for (int dx = -R; dx <= R; dx++) {
-            for (int dz = -R; dz <= R; dz++) {
-                double rr = PhoenixTimeline.pitRadius(layer, Math.atan2(dz, dx));
-                if (dx * dx + dz * dz > rr * rr) continue;
-                m.set(cx + dx, y, cz + dz);
-                r.edit.set(r.w, m, floor);
-                if (layer == 0) {
-                    // หญ้า ดอกไม้ หิมะบาง ๆ บนปากหลุม
-                    m.set(cx + dx, r.gy, cz + dz);
-                    BlockState above = r.w.getBlockState(m);
-                    if (!above.isAir() && above.getHardness(r.w, m) == 0.0f) r.edit.set(r.w, m, air);
+        int events = 0;
+        for (int layer = 0; layer < PhoenixTimeline.PIT_DEPTH; layer++) {
+            BlockState floor = layer == PhoenixTimeline.PIT_DEPTH - 1 ? lava : air;
+            int y = r.gy - 1 - layer;
+            for (int dx = -R; dx <= R; dx++) {
+                for (int dz = -R; dz <= R; dz++) {
+                    if (PhoenixTimeline.digTick(layer, dx, dz, r.seed) != t) continue;
+                    m.set(cx + dx, y, cz + dz);
+                    BlockState before = r.w.getBlockState(m);
+                    if (!before.isAir() && events < 3 && layer < PhoenixTimeline.PIT_DEPTH - 1) {
+                        r.w.syncWorldEvent(2001, m, Block.getRawIdFromState(before));
+                        events++;
+                    }
+                    r.edit.set(r.w, m, floor);
+                    if (layer == 0) {
+                        // หญ้า ดอกไม้ หิมะบาง ๆ บนปากหลุมหายไปพร้อมกัน
+                        m.set(cx + dx, r.gy, cz + dz);
+                        BlockState above = r.w.getBlockState(m);
+                        if (!above.isAir() && above.getHardness(r.w, m) == 0.0f) r.edit.set(r.w, m, air);
+                    }
                 }
             }
         }
     }
 
-    /** หินแมกมากระจายรอบปากหลุม (ขอบไหม้) */
-    private static void carveRim(Run r) {
+    /** หินแมกมากระจายรอบปากหลุม (ดินถูกความร้อนเผา) — ไล่เกิดจากขอบหลุมออกไปหลังเริ่มขุด */
+    private static void rimStep(Run r, int t) {
         BlockState magma = Blocks.MAGMA_BLOCK.getDefaultState();
         int cx = (int) Math.floor(r.site.x), cz = (int) Math.floor(r.site.z);
         int R = (int) Math.ceil(PhoenixTimeline.PIT_R + 2.8);
         BlockPos.Mutable m = new BlockPos.Mutable();
         for (int dx = -R; dx <= R; dx++) {
             for (int dz = -R; dz <= R; dz++) {
-                double d = Math.sqrt(dx * dx + dz * dz);
-                if (d < PhoenixTimeline.PIT_R + 0.7 || d > PhoenixTimeline.PIT_R + 2.6) continue;
-                int h = (cx + dx) * 73856093 ^ (cz + dz) * 19349663 ^ r.seed;
-                if (((h >>> 8) & 0xFF) >= 46) continue;
+                if (PhoenixTimeline.rimTick(dx, dz, r.seed) != t) continue;
                 m.set(cx + dx, r.gy - 1, cz + dz);
                 BlockState s = r.w.getBlockState(m);
                 if (s.isAir() || !s.isFullCube(r.w, m)) continue;
